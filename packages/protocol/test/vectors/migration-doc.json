@@ -1,0 +1,3472 @@
+{
+  "about": "Shared vectors for buildMigrationDocument(base, proposal, ticks). TypeScript (packages/protocol) and the Swift helper must give exactly expect.canonical (UTF-8; doc_sha256 is SHA-256 of it), or fail with expect.error, for every case, also when the keys of every input object are reordered. base is {document, log} (the last signed document and its revocation log body, or null) or {approver} (the helper's key, for a first document). Names are never normalised by the builder: they are copied byte for byte.",
+  "cases": [
+    {
+      "name": "fresh_default_ticks",
+      "note": "first document, the window's starting ticks: the two window origins and the owner session",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000103"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Person 1\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000203\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000103\",\"grantee_baoboo_id\":\"23456783\",\"grantee_name\":\"Max's Claude\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "a00ddb182ac4de1fcf220f3131100f4335341c1135113f3b898da35b98392c2b"
+      }
+    },
+    {
+      "name": "fresh_all_offerable_and_unconfined",
+      "note": "every offerable person and both owner rows",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": [
+          "0193a5c2-7b1e-7000-8000-000000000105",
+          "0193a5c2-7b1e-7000-8000-000000000103",
+          "0193a5c2-7b1e-7000-8000-000000000102",
+          "0193a5c2-7b1e-7000-8000-000000000101"
+        ],
+        "owner_session": true,
+        "owner_unconfined": true
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Person 1\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000202\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000102\",\"grantee_baoboo_id\":\"23456782\",\"grantee_name\":\"Person 2\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000203\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000103\",\"grantee_baoboo_id\":\"23456783\",\"grantee_name\":\"Max's Claude\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000205\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000105\",\"grantee_baoboo_id\":\"23456785\",\"grantee_name\":\"Person 5\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1},{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_unconfined\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "7bebf6fcd80a45743bf079d60a0147968a606f1c4b4f7411d93914cf2497dced"
+      }
+    },
+    {
+      "name": "fresh_nothing_ticked",
+      "note": "nothing ticked: no grants and no owner_rows field at all",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": [],
+        "owner_session": false,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "2f154ad8c0d76a9be7d9c0c51f366238e5409cf9978a2182099387afc13bb752"
+      }
+    },
+    {
+      "name": "fresh_unconfined_only",
+      "note": "only the background row",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": [],
+        "owner_session": false,
+        "owner_unconfined": true
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_unconfined\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "555a1ac7b7e72fd17e9ad0101cd5f4d78e73d088968f3a6d8c5e04d7e79fa45b"
+      }
+    },
+    {
+      "name": "unicode_nfc",
+      "note": "names in NFC (and NFKC) are copied byte for byte",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Zoë Café",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Zoë Café\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "a1d394d90bb677ce95fa65009c275bbf8446ded85347abc2819e364dce5205c7"
+      }
+    },
+    {
+      "name": "unicode_nfd",
+      "note": "the same names in NFD: refused, a name must already be NFKC (the builder never normalises)",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Zoë Café",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "unicode_compat",
+      "note": "fullwidth letters are not NFKC: refused",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "\uff2a\uff4f",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "path_nfd_is_another_path",
+      "note": "a project path is never normalised: the NFD spelling is a different document",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000103"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Person 1\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000203\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000103\",\"grantee_baoboo_id\":\"23456783\",\"grantee_name\":\"Max's Claude\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "af326c298c0c683eb7af7eb2e0d1d4ab53910564fd830dd549829927235164e1"
+      }
+    },
+    {
+      "name": "successor_keep_and_add",
+      "note": "a second proposal after a rollback: one grant kept, one person added, owner row copied unchanged",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":4,\"folded_rev_seq\":2,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Person 1\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000206\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000106\",\"grantee_baoboo_id\":\"23456786\",\"grantee_name\":\"Person 6\",\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"issued_epoch\":4,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1}],\"share_epoch\":4,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "20ce718235043a759044d1e56db23e5ad872733c9614577c22d92e59292ec3d6"
+      }
+    },
+    {
+      "name": "successor_owner_off",
+      "note": "the owner leaves their own row unticked: it is gone",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": []
+      },
+      "ticks": {
+        "people": [],
+        "owner_session": false,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":4,\"folded_rev_seq\":2,\"grants\":[],\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"share_epoch\":4,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "1c1ba49bd4a789447328e45c1e2b0b6f9663b0c228fff00d65c30e5559921e1c"
+      }
+    },
+    {
+      "name": "successor_new_project",
+      "note": "the shared session moved to another project: the owner row gets rev 2",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-43",
+          "project_dir": "/Users/zoe/projects/tea"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": []
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":4,\"folded_rev_seq\":2,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000206\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000106\",\"grantee_baoboo_id\":\"23456786\",\"grantee_name\":\"Person 6\",\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"issued_epoch\":4,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/tea\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"issued_epoch\":4,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/tea\",\"rev\":2}],\"share_epoch\":4,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-43\",\"project_dir\":\"/Users/zoe/projects/tea\"},\"v\":1}",
+        "doc_sha256": "b5eb1641df8c17d37a95e037b2598dbe827765f140e20e20e32c6f9800edd4ca"
+      }
+    },
+    {
+      "name": "err_tick_outside_proposal",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000999"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "tick_outside_proposal"
+      }
+    },
+    {
+      "name": "err_tick_not_offerable",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000104"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "tick_not_offerable"
+      }
+    },
+    {
+      "name": "err_tick_owner",
+      "note": "the owner is never a person of the proposal",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000003"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "tick_outside_proposal"
+      }
+    },
+    {
+      "name": "err_tick_twice",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "err_ticks_unknown_field",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false,
+        "extra_grant": "0193a5c2-7b1e-7000-8000-000000000999"
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "err_epoch_not_next",
+      "note": "",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 5,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "epoch_mismatch"
+      }
+    },
+    {
+      "name": "err_identity",
+      "note": "",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000009",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "identity_mismatch"
+      }
+    },
+    {
+      "name": "err_keep_not_in_prev",
+      "note": "",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-0000000002ff"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "keep_not_in_prev"
+      }
+    },
+    {
+      "name": "err_keep_without_prev",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-0000000002ff"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "keep_not_in_prev"
+      }
+    },
+    {
+      "name": "err_grant_id_reused",
+      "note": "",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": []
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "grant_id_reused"
+      }
+    },
+    {
+      "name": "err_scope_taken",
+      "note": "",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-0000000002a1",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "scope_taken"
+      }
+    },
+    {
+      "name": "err_first_key_epoch",
+      "note": "",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 1
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "approver_epoch"
+      }
+    },
+    {
+      "name": "err_proposal_next_doc",
+      "note": "an unknown field in the proposal is refused",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "Person 1",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "next_doc": "{}"
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "err_bad_default_tick",
+      "note": "default_tick must follow from origin",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": true,
+            "offerable": true
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000102"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "name_recent_code_point",
+      "note": "a recently assigned character without a decomposition (U+1F6DC, Unicode 15) is copied byte for byte; a builder that normalises with old tables still gives these bytes",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "🛜 Ana",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000103"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":3,\"folded_rev_seq\":0,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"🛜 Ana\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000203\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000103\",\"grantee_baoboo_id\":\"23456783\",\"grantee_name\":\"Max's Claude\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1}],\"share_epoch\":3,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "cfdbaa7734037f8a149d4b166a7bf5530a91c0b937cde353e154f3be116dd6fb"
+      }
+    },
+    {
+      "name": "err_name_unstable_nfkc",
+      "note": "U+1CCD6 (Unicode 16) has a compatibility decomposition that older runtimes do not know: not NFKC here, refused",
+      "base": {
+        "approver": {
+          "key_id": "21fe31dfa154a261626bf854046fd227",
+          "alg": "ed25519",
+          "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kind": "local_helper",
+          "added_epoch": 3
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 1,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 3,
+        "folded_rev_seq": 0,
+        "issued_at": "2026-11-20T09:30:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000101",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+            "baoboo_id": "23456781",
+            "name": "𜳖o",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000102",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000202",
+            "baoboo_id": "23456782",
+            "name": "Person 2",
+            "kind": "human",
+            "origin": "cli-allow",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000103",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000203",
+            "baoboo_id": "23456783",
+            "name": "Max's Claude",
+            "kind": "agent",
+            "origin": "terminal",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000104",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000204",
+            "baoboo_id": "23456784",
+            "name": "Person 4",
+            "kind": "human",
+            "origin": "native-dialog",
+            "default_tick": false,
+            "offerable": false,
+            "reason": "not_offerable"
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000105",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000205",
+            "baoboo_id": "23456785",
+            "name": "Person 5",
+            "kind": "human",
+            "origin": "none",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000101", "0193a5c2-7b1e-7000-8000-000000000103"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "invalid_input"
+      }
+    },
+    {
+      "name": "successor_log_folded",
+      "note": "the log turned the owner row off (seq 3); ticked again it is rev 2; folded_rev_seq is the log's sequence",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "owner_off",
+              "row": "owner_session"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "canonical": "{\"ai_id\":\"0193a5c2-7b1e-7000-8000-000000000001\",\"approvers\":[{\"added_epoch\":3,\"alg\":\"ed25519\",\"key_id\":\"21fe31dfa154a261626bf854046fd227\",\"kind\":\"local_helper\",\"public_key\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}],\"device_id\":\"0193a5c2-7b1e-7000-8000-000000000002\",\"epoch\":4,\"folded_rev_seq\":3,\"grants\":[{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000201\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000101\",\"grantee_baoboo_id\":\"23456781\",\"grantee_name\":\"Person 1\",\"issued_at\":\"2026-11-20T09:30:00.000Z\",\"issued_epoch\":3,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false},{\"budget\":\"standard\",\"grant_id\":\"0193a5c2-7b1e-7000-8000-000000000206\",\"grantee\":\"0193a5c2-7b1e-7000-8000-000000000106\",\"grantee_baoboo_id\":\"23456786\",\"grantee_name\":\"Person 6\",\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"issued_epoch\":4,\"level\":\"ask\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":1,\"tool_network\":false}],\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"owner_id\":\"0193a5c2-7b1e-7000-8000-000000000003\",\"owner_rows\":[{\"issued_at\":\"2026-11-25T10:00:00.000Z\",\"issued_epoch\":4,\"kind\":\"owner_session\",\"project_dir\":\"/Users/zoe/projects/café\",\"rev\":2}],\"share_epoch\":4,\"source\":{\"host\":\"claude-code\",\"native_session_id\":\"sess-42\",\"project_dir\":\"/Users/zoe/projects/café\"},\"v\":1}",
+        "doc_sha256": "653b7b36f1e564361df3fa47451e5751c7f3286d9919a1f8d980842a08b43daf"
+      }
+    },
+    {
+      "name": "err_keep_revoked",
+      "note": "a grant revoked in the log cannot be kept",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "revoke",
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "keep_narrowed"
+      }
+    },
+    {
+      "name": "err_keep_after_stop",
+      "note": "no grant can be kept after a stop in the log",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "stop"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "keep_narrowed"
+      }
+    },
+    {
+      "name": "err_keep_lowered",
+      "note": "a grant lowered in the log cannot be kept as it was signed",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "lower",
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "budget": "light"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "keep_narrowed"
+      }
+    },
+    {
+      "name": "err_fold_skips_log",
+      "note": "folded_rev_seq must equal the log's sequence, not stay behind it",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "revoke",
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 2,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": []
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "folded_rev_seq_mismatch"
+      }
+    },
+    {
+      "name": "err_fold_without_log",
+      "note": "without a log, folded_rev_seq cannot move",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": null
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": ["0193a5c2-7b1e-7000-8000-000000000201"]
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "folded_rev_seq_mismatch"
+      }
+    },
+    {
+      "name": "err_log_other_device",
+      "note": "a log of another device is refused",
+      "base": {
+        "document": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+          "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+          "epoch": 3,
+          "share_epoch": 3,
+          "folded_rev_seq": 2,
+          "issued_at": "2026-11-20T09:30:00.000Z",
+          "source": {
+            "host": "claude-code",
+            "native_session_id": "sess-42",
+            "project_dir": "/Users/zoe/projects/café"
+          },
+          "approvers": [
+            {
+              "key_id": "21fe31dfa154a261626bf854046fd227",
+              "alg": "ed25519",
+              "public_key": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+              "kind": "local_helper",
+              "added_epoch": 3
+            }
+          ],
+          "grants": [
+            {
+              "grant_id": "0193a5c2-7b1e-7000-8000-000000000201",
+              "rev": 1,
+              "grantee": "0193a5c2-7b1e-7000-8000-000000000101",
+              "grantee_baoboo_id": "23456781",
+              "grantee_name": "Person 1",
+              "project_dir": "/Users/zoe/projects/café",
+              "level": "ask",
+              "tool_network": false,
+              "budget": "standard",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ],
+          "owner_rows": [
+            {
+              "kind": "owner_session",
+              "rev": 1,
+              "project_dir": "/Users/zoe/projects/café",
+              "issued_at": "2026-11-20T09:30:00.000Z",
+              "issued_epoch": 3
+            }
+          ]
+        },
+        "log": {
+          "v": 1,
+          "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+          "device_id": "0193a5c2-7b1e-7000-8000-000000000099",
+          "seq": 3,
+          "entries": [
+            {
+              "seq": 3,
+              "at": "2026-11-21T09:00:00.000Z",
+              "kind": "stop"
+            }
+          ]
+        }
+      },
+      "proposal": {
+        "v": 1,
+        "generation": 2,
+        "ai_id": "0193a5c2-7b1e-7000-8000-000000000001",
+        "device_id": "0193a5c2-7b1e-7000-8000-000000000002",
+        "owner_id": "0193a5c2-7b1e-7000-8000-000000000003",
+        "owner_display": {
+          "name": "Zoe",
+          "baoboo_id": "12345678"
+        },
+        "epoch": 4,
+        "folded_rev_seq": 3,
+        "issued_at": "2026-11-25T10:00:00.000Z",
+        "source": {
+          "host": "claude-code",
+          "native_session_id": "sess-42",
+          "project_dir": "/Users/zoe/projects/café"
+        },
+        "people": [
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000106",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000206",
+            "baoboo_id": "23456786",
+            "name": "Person 6",
+            "kind": "human",
+            "origin": "helper-dialog",
+            "default_tick": true,
+            "offerable": true
+          },
+          {
+            "actor_id": "0193a5c2-7b1e-7000-8000-000000000107",
+            "grant_id": "0193a5c2-7b1e-7000-8000-000000000207",
+            "baoboo_id": "23456787",
+            "name": "Person 7",
+            "kind": "human",
+            "origin": "cli-seed",
+            "default_tick": false,
+            "offerable": true,
+            "reason": "added_without_window"
+          }
+        ],
+        "owner": {
+          "session_default": true,
+          "unconfined_default": false
+        },
+        "retired_counter": 7,
+        "keep_grant_ids": []
+      },
+      "ticks": {
+        "people": ["0193a5c2-7b1e-7000-8000-000000000106"],
+        "owner_session": true,
+        "owner_unconfined": false
+      },
+      "expect": {
+        "error": "log_invalid"
+      }
+    }
+  ]
+}

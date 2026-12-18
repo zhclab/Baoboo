@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-disconnect-tools"
+description = "Enables the daemon_disconnect_tools command without any pre-configured scope."
+commands.allow = ["daemon_disconnect_tools"]
+
+[[permission]]
+identifier = "deny-daemon-disconnect-tools"
+description = "Denies the daemon_disconnect_tools command without any pre-configured scope."
+commands.deny = ["daemon_disconnect_tools"]

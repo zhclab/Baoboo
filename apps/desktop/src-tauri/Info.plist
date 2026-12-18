@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Your AI works on a project in Documents. Allow it so it can read your files.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Your AI works on a project on the Desktop. Allow it so it can read your files.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Your AI works on a project in Downloads. Allow it so it can read your files.</string>
+</dict>
+</plist>

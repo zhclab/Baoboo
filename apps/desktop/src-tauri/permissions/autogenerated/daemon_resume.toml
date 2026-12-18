@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-resume"
+description = "Enables the daemon_resume command without any pre-configured scope."
+commands.allow = ["daemon_resume"]
+
+[[permission]]
+identifier = "deny-daemon-resume"
+description = "Denies the daemon_resume command without any pre-configured scope."
+commands.deny = ["daemon_resume"]

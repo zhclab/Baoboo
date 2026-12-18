@@ -1,0 +1,2824 @@
+{
+  "_note": "Shared vectors of the daemon <-> approval helper protocol. Written by gen-helper-protocol-vectors.mjs; do not edit by hand. `requests[].accept`: the helper accepts this exact line (the envelope; documents are checked afterwards). `answers[].accept`: parseApprovalResponse(stdout, \"n1\") is an allow.",
+  "fields": {
+    "approve": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["nonce", true],
+      "key_dir": ["string", true],
+      "prev": ["prev", true],
+      "next_doc": ["string", true],
+      "hints": ["hints", true],
+      "timeout_s": ["timeout", true]
+    },
+    "roster": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["nonce", true],
+      "key_dir": ["string", true],
+      "doc": ["string", true],
+      "timeout_s": ["timeout", true]
+    },
+    "describe": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "prev_doc": ["string", false],
+      "next_doc": ["string", true],
+      "hints": ["hints", false]
+    },
+    "describe_roster": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "doc": ["string", true]
+    },
+    "public_key": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "key_dir": ["string", true]
+    },
+    "check": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "line": ["string", true],
+      "decision": ["decision", false]
+    },
+    "repin": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["nonce", true],
+      "key_dir": ["string", true],
+      "doc": ["string", true],
+      "timeout_s": ["timeout", true]
+    },
+    "describe_repin": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "doc": ["string", true],
+      "key_dir": ["string", false]
+    },
+    "team": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["nonce", true],
+      "members": ["members", true],
+      "hints": ["team_hints", true],
+      "timeout_s": ["timeout", true]
+    },
+    "describe_team": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "members": ["describe_members", true],
+      "hints": ["team_hints", false]
+    }
+  },
+  "requests": [
+    {
+      "name": "approve: every field, base values",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: v absent",
+      "line": "{\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: v null",
+      "line": "{\"v\":null,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: v 1",
+      "line": "{\"v\":1,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: v 3",
+      "line": "{\"v\":3,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: op absent",
+      "line": "{\"v\":2,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: nonce absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: nonce null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":null,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: nonce empty",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: nonce a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":1,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: nonce long",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: key_dir absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":null,\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir empty",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: key_dir a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":1,\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir true",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":true,\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir an array",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":[],\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir an object",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":{},\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: key_dir unicode",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: prev absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: prev a signed document",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: prev a string",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":\"x\",\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev an array",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":[],\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev no sig",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\"},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev no doc",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev sig null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":null},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev doc null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":null,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev doc a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":1,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev an extra field",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"},\"more\":\"x\"},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev sig with an extra field",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\",\"more\":\"x\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev sig without alg",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev sig.alg null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":null,\"sig\":\"c2ln\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: prev sig.sig a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":1}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":null,\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc empty",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: next_doc a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":1,\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc true",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":true,\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc an array",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":[],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc an object",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":{},\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: next_doc unicode",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: hints absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":null,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints every hint",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"ai_name\":\"Pip\",\"owner_name\":\"Zoe\",\"owner_baoboo_id\":\"11112222\",\"kinds\":{\"a\":\"ai\",\"b\":\"own_ai\"},\"chats\":{\"c\":\"Team room\"},\"lookalike\":[\"a\"]},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: hints ai_name null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"ai_name\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints owner_name null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"owner_name\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints owner_baoboo_id null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"owner_baoboo_id\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints ai_name a number",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"ai_name\":1},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints kinds empty",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"kinds\":{}},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: hints kinds person",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"a\":\"person\"}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints kinds null value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"a\":null}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints kinds null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"kinds\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints kinds an array",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"kinds\":[\"ai\"]},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints chats a number value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"chats\":{\"c\":1}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints chats null value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"chats\":{\"c\":null}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints chats null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"chats\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints lookalike empty",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"lookalike\":[]},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "approve: hints lookalike a null item",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"lookalike\":[null]},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints lookalike a string",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"lookalike\":\"a\"},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints lookalike null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"lookalike\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints an unknown hint",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{\"flag\":\"x\"},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints an array",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":[],\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: hints a string",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s absent",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":null}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s 1",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":1}",
+      "accept": true
+    },
+    {
+      "name": "approve: timeout_s 600",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "approve: timeout_s 0",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":0}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s 601",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":601}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s -1",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":-1}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s 5.5",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5.5}",
+      "accept": false
+    },
+    {
+      "name": "approve: timeout_s \"5\"",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":\"5\"}",
+      "accept": false
+    },
+    {
+      "name": "approve: an unknown field",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5,\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "approve: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5,\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "approve: another op's value",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: every field, base values",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: v absent",
+      "line": "{\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: v null",
+      "line": "{\"v\":null,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: v 1",
+      "line": "{\"v\":1,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: v 3",
+      "line": "{\"v\":3,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: op absent",
+      "line": "{\"v\":2,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: nonce absent",
+      "line": "{\"v\":2,\"op\":\"roster\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: nonce null",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":null,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: nonce empty",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: nonce a number",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":1,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: nonce long",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: key_dir absent",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir null",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":null,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir empty",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: key_dir a number",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":1,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir true",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":true,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir an array",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":[],\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir an object",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":{},\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: key_dir unicode",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: doc absent",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc null",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":null,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc empty",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: doc a number",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":1,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc true",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":true,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc an array",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":[],\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc an object",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "roster: doc unicode",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "roster: timeout_s absent",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s null",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":null}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s 1",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":1}",
+      "accept": true
+    },
+    {
+      "name": "roster: timeout_s 600",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "roster: timeout_s 0",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":0}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s 601",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":601}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s -1",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":-1}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s 5.5",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5.5}",
+      "accept": false
+    },
+    {
+      "name": "roster: timeout_s \"5\"",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":\"5\"}",
+      "accept": false
+    },
+    {
+      "name": "roster: an unknown field",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5,\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "roster: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5,\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "roster: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "describe: every field, base values",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: only the required fields",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe: v absent",
+      "line": "{\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: v null",
+      "line": "{\"v\":null,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: v 1",
+      "line": "{\"v\":1,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: v 3",
+      "line": "{\"v\":3,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce absent",
+      "line": "{\"v\":2,\"op\":\"describe\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: nonce null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":null,\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce empty",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: nonce a number",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":1,\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce true",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":true,\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce an array",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":[],\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce an object",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":{},\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: prev_doc absent",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: prev_doc null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":null,\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: prev_doc empty",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: prev_doc a number",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":1,\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: prev_doc true",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":true,\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: prev_doc an array",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":[],\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: prev_doc an object",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":{},\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: prev_doc unicode",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: next_doc absent",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":null,\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc empty",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: next_doc a number",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":1,\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc true",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":true,\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc an array",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":[],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc an object",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":{},\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe: next_doc unicode",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe: hints absent",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe: hints null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints every hint",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"ai_name\":\"Pip\",\"owner_name\":\"Zoe\",\"owner_baoboo_id\":\"11112222\",\"kinds\":{\"a\":\"ai\",\"b\":\"own_ai\"},\"chats\":{\"c\":\"Team room\"},\"lookalike\":[\"a\"]}}",
+      "accept": true
+    },
+    {
+      "name": "describe: hints ai_name null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"ai_name\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints owner_name null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"owner_name\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints owner_baoboo_id null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"owner_baoboo_id\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints ai_name a number",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"ai_name\":1}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints kinds empty",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{}}}",
+      "accept": true
+    },
+    {
+      "name": "describe: hints kinds person",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"a\":\"person\"}}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints kinds null value",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"a\":null}}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints kinds null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"kinds\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints kinds an array",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"kinds\":[\"ai\"]}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints chats a number value",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"c\":1}}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints chats null value",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"c\":null}}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints chats null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"chats\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints lookalike empty",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":[]}}",
+      "accept": true
+    },
+    {
+      "name": "describe: hints lookalike a null item",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":[null]}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints lookalike a string",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":\"a\"}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints lookalike null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints an unknown hint",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{\"flag\":\"x\"}}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints an array",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":[]}",
+      "accept": false
+    },
+    {
+      "name": "describe: hints a string",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe: an unknown field",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{},\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"describe\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{},\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"prev_doc\":\"x\",\"next_doc\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: every field, base values",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: only the required fields",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: v absent",
+      "line": "{\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: v null",
+      "line": "{\"v\":null,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: v 1",
+      "line": "{\"v\":1,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: v 3",
+      "line": "{\"v\":3,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce absent",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: nonce null",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":null,\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce empty",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: nonce a number",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":1,\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce true",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":true,\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce an array",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":[],\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce an object",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":{},\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: doc absent",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc null",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc empty",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: doc a number",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":1}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc true",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":true}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc an array",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":[]}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc an object",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: doc unicode",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_roster: an unknown field",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\",\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"nonce\":\"x\",\"doc\":\"x\",\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_roster: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: every field, base values",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: only the required fields",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: v absent",
+      "line": "{\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: v null",
+      "line": "{\"v\":null,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: v 1",
+      "line": "{\"v\":1,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: v 3",
+      "line": "{\"v\":3,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce absent",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: nonce null",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":null,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce empty",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: nonce a number",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":1,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce true",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":true,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce an array",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":[],\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce an object",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":{},\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: key_dir absent",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir null",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":null}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir empty",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: key_dir a number",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":1}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir true",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":true}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir an array",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":[]}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir an object",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":{}}",
+      "accept": false
+    },
+    {
+      "name": "public_key: key_dir unicode",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"Zo\u00eb \ud83d\ude00 \u00a0x\"}",
+      "accept": true
+    },
+    {
+      "name": "public_key: an unknown field",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "public_key: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "public_key: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "check: every field, base values",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: only the required fields",
+      "line": "{\"v\":2,\"op\":\"check\",\"line\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "check: v absent",
+      "line": "{\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: v null",
+      "line": "{\"v\":null,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: v 1",
+      "line": "{\"v\":1,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: v 3",
+      "line": "{\"v\":3,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce absent",
+      "line": "{\"v\":2,\"op\":\"check\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: nonce null",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":null,\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce empty",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: nonce a number",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":1,\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce true",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":true,\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce an array",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":[],\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce an object",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":{},\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: line absent",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line null",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":null,\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line empty",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: line a number",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":1,\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line true",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":true,\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line an array",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":[],\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line an object",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":{},\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: line unicode",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"decision\":\"allow\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision absent",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision null",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":null}",
+      "accept": false
+    },
+    {
+      "name": "check: decision not_now",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"not_now\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision timeout",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"timeout\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision allow_key_replaced",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow_key_replaced\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision allow_second_key_replaced",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow_second_key_replaced\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_other_team",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_other_team\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_same_team",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_same_team\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_eval",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_eval\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_node_env",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_node_env\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_other_script",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_other_script\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision caller_measure",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"caller_measure\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision allow_early",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow_early\"}",
+      "accept": true
+    },
+    {
+      "name": "check: decision Allow",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"Allow\"}",
+      "accept": false
+    },
+    {
+      "name": "check: decision a number",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":1}",
+      "accept": false
+    },
+    {
+      "name": "check: an unknown field",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\",\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "check: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"check\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\",\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "check: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"line\":\"x\",\"decision\":\"allow\"}",
+      "accept": false
+    },
+    {
+      "name": "repin: every field, base values",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: v absent",
+      "line": "{\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: v null",
+      "line": "{\"v\":null,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: v 1",
+      "line": "{\"v\":1,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: v 3",
+      "line": "{\"v\":3,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: op absent",
+      "line": "{\"v\":2,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: nonce absent",
+      "line": "{\"v\":2,\"op\":\"repin\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: nonce null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":null,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: nonce empty",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: nonce a number",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":1,\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: nonce long",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: key_dir absent",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":null,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir empty",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: key_dir a number",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":1,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir true",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":true,\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir an array",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":[],\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir an object",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":{},\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir unicode",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: doc absent",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":null,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc empty",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: doc a number",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":1,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc true",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":true,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc an array",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":[],\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc an object",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc unicode",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "repin: timeout_s absent",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":null}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s 1",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":1}",
+      "accept": true
+    },
+    {
+      "name": "repin: timeout_s 600",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "repin: timeout_s 0",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":0}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s 601",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":601}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s -1",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":-1}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s 5.5",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5.5}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout_s \"5\"",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":\"5\"}",
+      "accept": false
+    },
+    {
+      "name": "repin: an unknown field",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5,\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "repin: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5,\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "repin: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: every field, base values",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: only the required fields",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: v absent",
+      "line": "{\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: v null",
+      "line": "{\"v\":null,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: v 1",
+      "line": "{\"v\":1,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: v 3",
+      "line": "{\"v\":3,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce absent",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: nonce null",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":null,\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce empty",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: nonce a number",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":1,\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce true",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":true,\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce an array",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":[],\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce an object",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":{},\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: doc absent",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc null",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":null,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc empty",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: doc a number",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":1,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc true",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":true,\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc an array",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":[],\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc an object",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":{},\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: doc unicode",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: key_dir absent",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: key_dir null",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: key_dir empty",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: key_dir a number",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":1}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: key_dir true",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":true}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: key_dir an array",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":[]}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: key_dir an object",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: key_dir unicode",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"Zo\u00eb \ud83d\ude00 \u00a0x\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: an unknown field",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"doc\":\"x\",\"key_dir\":\"/nonexistent/baoboo-vectors\"}",
+      "accept": false
+    },
+    {
+      "name": "team: every field, base values",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: v absent",
+      "line": "{\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: v null",
+      "line": "{\"v\":null,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: v 1",
+      "line": "{\"v\":1,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: v 3",
+      "line": "{\"v\":3,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: op absent",
+      "line": "{\"v\":2,\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: nonce absent",
+      "line": "{\"v\":2,\"op\":\"team\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: nonce null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":null,\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: nonce empty",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: nonce a number",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":1,\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: nonce long",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: members absent",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":null,\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members two members",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: members eight members",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: members nine members",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members empty",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members an object",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member without prev",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"x\",\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member with prev absent but an extra field",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"x\",\"next_doc\":\"{}\",\"more\":null}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member with an extra field",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\",\"more\":\"x\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member without key_dir",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member whose next_doc is null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":null}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member whose key_dir is a number",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":1,\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member whose prev has no sig",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\"},\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a member whose prev has an extra field",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"},\"more\":\"x\"},\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a null member",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[null],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: members a string member",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[\"x\"],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints absent",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":null,\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints both hints",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":{\"a\":\"Lead\"},\"ai_baoboo_ids\":{\"a\":\"11112222\"}},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: hints empty maps",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":{},\"ai_baoboo_ids\":{}},\"timeout_s\":5}",
+      "accept": true
+    },
+    {
+      "name": "team: hints a name that is a number",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":{\"a\":1}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints a name that is null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":{\"a\":null}},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints ai_names null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":null},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints ai_names an array",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_names\":[\"x\"]},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints a grant hint",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"ai_name\":\"Pip\"},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints an unknown hint",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{\"flag\":\"x\"},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints an array",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":[],\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: hints a string",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":\"x\",\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s absent",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":null}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s 1",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":1}",
+      "accept": true
+    },
+    {
+      "name": "team: timeout_s 600",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "team: timeout_s 0",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":0}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s 601",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":601}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s -1",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":-1}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s 5.5",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5.5}",
+      "accept": false
+    },
+    {
+      "name": "team: timeout_s \"5\"",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":\"5\"}",
+      "accept": false
+    },
+    {
+      "name": "team: an unknown field",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5,\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "team: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5,\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "team: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: every field, base values",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: only the required fields",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"members\":[{\"next_doc\":\"x\"}]}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: v absent",
+      "line": "{\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: v null",
+      "line": "{\"v\":null,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: v 1",
+      "line": "{\"v\":1,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: v 3",
+      "line": "{\"v\":3,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: v \"2\"",
+      "line": "{\"v\":\"2\",\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: v 2.5",
+      "line": "{\"v\":2.5,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: op absent",
+      "line": "{\"v\":2,\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce absent",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: nonce null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":null,\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce empty",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: nonce a number",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":1,\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce true",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":true,\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce an array",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":[],\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce an object",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":{},\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: nonce unicode",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"Zo\u00eb \ud83d\ude00 \u00a0x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: members absent",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":null,\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members with prev_doc",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"prev_doc\":\"x\",\"next_doc\":\"y\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: members eight",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: members nine",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"},{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members empty",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members without next_doc",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"prev_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members prev_doc null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"prev_doc\":null,\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members an extra field",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\",\"key_dir\":\"y\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: members a null member",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[null],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints absent",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}]}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: hints null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints both hints",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":{\"a\":\"Lead\"},\"ai_baoboo_ids\":{\"a\":\"11112222\"}}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: hints empty maps",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":{},\"ai_baoboo_ids\":{}}}",
+      "accept": true
+    },
+    {
+      "name": "describe_team: hints a name that is a number",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":{\"a\":1}}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints a name that is null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":{\"a\":null}}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints ai_names null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":null}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints ai_names an array",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_names\":[\"x\"]}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints a grant hint",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"ai_name\":\"Pip\"}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints an unknown hint",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{\"flag\":\"x\"}}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints an array",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":[]}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: hints a string",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: an unknown field",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{},\"extra\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: an unknown field that is null",
+      "line": "{\"v\":2,\"op\":\"describe_team\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{},\"extra\":null}",
+      "accept": false
+    },
+    {
+      "name": "describe_team: another op's value",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"x\",\"members\":[{\"next_doc\":\"x\"}],\"hints\":{}}",
+      "accept": false
+    },
+    {
+      "name": "no op",
+      "line": "{\"v\":2,\"nonce\":\"n1\"}",
+      "accept": false
+    },
+    {
+      "name": "an unknown op",
+      "line": "{\"v\":2,\"op\":\"sign\",\"nonce\":\"n1\"}",
+      "accept": false
+    },
+    {
+      "name": "op null",
+      "line": "{\"v\":2,\"op\":null,\"nonce\":\"n1\"}",
+      "accept": false
+    },
+    {
+      "name": "a line that is not JSON",
+      "line": "not json",
+      "accept": false
+    },
+    {
+      "name": "a line that is empty",
+      "line": "",
+      "accept": false
+    },
+    {
+      "name": "a line that is null",
+      "line": "null",
+      "accept": false
+    },
+    {
+      "name": "a line that is an array",
+      "line": "[]",
+      "accept": false
+    },
+    {
+      "name": "a line that is a string",
+      "line": "\"x\"",
+      "accept": false
+    },
+    {
+      "name": "a line that is a number",
+      "line": "2",
+      "accept": false
+    },
+    {
+      "name": "daemon: a first grant (prev null)",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\",\"hints\":{\"ai_name\":\"Pip\",\"owner_name\":\"Zoe\",\"owner_baoboo_id\":\"11112222\"},\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "daemon: a later grant (prev signed)",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"{}\",\"hints\":{},\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "daemon: a roster prompt",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "daemon: a key repair (baoboo allow --repair-key)",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"key_dir\":\"/nonexistent/baoboo-vectors\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "daemon: the team window",
+      "line": "{\"v\":2,\"op\":\"team\",\"nonce\":\"0123456789abcdef0123456789abcdef\",\"members\":[{\"key_dir\":\"/nonexistent/baoboo-vectors\",\"prev\":null,\"next_doc\":\"{}\"},{\"key_dir\":\"/nonexistent/baoboo-vectors-2\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}},\"next_doc\":\"{}\"}],\"hints\":{},\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "whitespace between tokens",
+      "line": "{ \"v\" : 2 , \"op\" : \"public_key\" , \"key_dir\" : \"/nonexistent/baoboo-vectors\" }",
+      "accept": true
+    },
+    {
+      "name": "a lone surrogate in a hint",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"ai_name\":\"\\ud800\"}}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate v, the last one valid",
+      "line": "{\"v\":3,\"op\":\"public_key\",\"key_dir\":\"x\",\"v\":2}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate v, the first one valid",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\",\"v\":3}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate v, the same value",
+      "line": "{\"v\":2,\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate op",
+      "line": "{\"v\":2,\"op\":\"describe_roster\",\"doc\":\"x\",\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate key inside hints",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"ai_name\":\"a\",\"ai_name\":\"b\"}}",
+      "accept": false
+    },
+    {
+      "name": "reader: duplicate key inside prev.sig",
+      "line": "{\"v\":2,\"op\":\"approve\",\"nonce\":\"n1\",\"key_dir\":\"x\",\"prev\":{\"doc\":\"{}\",\"sig\":{\"key_id\":\"k\",\"alg\":\"ed25519\",\"sig\":\"s\",\"sig\":\"t\"}},\"next_doc\":\"x\",\"hints\":{},\"timeout_s\":5}",
+      "accept": false
+    },
+    {
+      "name": "reader: two chats keys that differ only in normalisation",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"\u00e9\":\"a\",\"e\u0301\":\"b\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: kinds: a bogus value under \u00e9, then e + accent",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"\u00e9\":\"bogus\",\"e\u0301\":\"ai\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: kinds: e + accent, then \u00e9",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"e\u0301\":\"ai\",\"\u00e9\":\"own_ai\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: chats: K and the Kelvin sign",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"K\":\"a\",\"\u212a\":\"b\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: chats: \u00c5 and the Angstrom sign",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"\u00c5\":\"a\",\"\u212b\":\"b\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: chats: a Hangul syllable and its letters",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"\uac00\":\"a\",\"\u1100\u1161\":\"b\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: chats: two accents in either order",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"a\u0323\u0301\":\"a\",\"a\u0301\u0323\":\"b\"}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: chats: K and k (no case folding)",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"K\":\"a\",\"k\":\"b\"}}}",
+      "accept": true
+    },
+    {
+      "name": "reader: chats: fi and the fi ligature (only compatibility-equal)",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"fi\":\"a\",\"\ufb01\":\"b\"}}}",
+      "accept": true
+    },
+    {
+      "name": "reader: a single Kelvin-sign key",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"chats\":{\"\u212a\":\"a\"}}}",
+      "accept": true
+    },
+    {
+      "name": "reader: an envelope key written as a canonical equivalent",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\",\"key_dir\":\"y\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a leading byte order mark",
+      "line": "\ufeff{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a byte order mark after the value",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}\ufeff",
+      "accept": false
+    },
+    {
+      "name": "reader: a byte order mark between tokens",
+      "line": "{\"v\":2,\ufeff\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a byte order mark inside a string",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\ufeffx\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: v 2.0",
+      "line": "{\"v\":2.0,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v 2.00000000000000000001",
+      "line": "{\"v\":2.00000000000000000001,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v 2e0",
+      "line": "{\"v\":2e0,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v 2E0",
+      "line": "{\"v\":2E0,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v 20e-1",
+      "line": "{\"v\":20e-1,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v 02",
+      "line": "{\"v\":02,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v -2",
+      "line": "{\"v\":-2,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v +2",
+      "line": "{\"v\":+2,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: v -0",
+      "line": "{\"v\":-0,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: timeout_s 5.0",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"x\",\"doc\":\"x\",\"timeout_s\":5.0}",
+      "accept": false
+    },
+    {
+      "name": "reader: timeout_s 1e2",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"x\",\"doc\":\"x\",\"timeout_s\":1e2}",
+      "accept": false
+    },
+    {
+      "name": "reader: timeout_s 0005",
+      "line": "{\"v\":2,\"op\":\"roster\",\"nonce\":\"n1\",\"key_dir\":\"x\",\"doc\":\"x\",\"timeout_s\":0005}",
+      "accept": false
+    },
+    {
+      "name": "reader: an integer above 2^53-1 in an unknown place",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"kinds\":{\"a\":9007199254740993}}}",
+      "accept": false
+    },
+    {
+      "name": "reader: tabs between tokens",
+      "line": "{\t\"v\"\t:\t2\t,\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: spaces before and after",
+      "line": "  {\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}  ",
+      "accept": true
+    },
+    {
+      "name": "reader: a carriage return between tokens",
+      "line": "{\"v\":2,\r\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a form feed between tokens",
+      "line": "{\"v\":2,\f\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a no-break space between tokens",
+      "line": "{\"v\":2,\u00a0\"op\":\"public_key\",\"key_dir\":\"x\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a trailing comma",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\",}",
+      "accept": false
+    },
+    {
+      "name": "reader: text after the value",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}x",
+      "accept": false
+    },
+    {
+      "name": "reader: two values",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\"}{}",
+      "accept": false
+    },
+    {
+      "name": "reader: True",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x\",\"x\":True}",
+      "accept": false
+    },
+    {
+      "name": "reader: single quotes",
+      "line": "{'v':2,'op':'public_key','key_dir':'x'}",
+      "accept": false
+    },
+    {
+      "name": "reader: the escapes JSON allows",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0041\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: a surrogate pair escape",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\ud83d\\ude00\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: a raw emoji",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\ud83d\ude00\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: a lone low surrogate escape",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\ude00\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a high surrogate escape followed by text",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\ud83dx\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: an unknown escape",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\x41\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a short unicode escape",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"\\u00\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: a raw tab inside a string",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"a\tb\"}",
+      "accept": false
+    },
+    {
+      "name": "reader: an escaped NUL",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"a\\u0000b\"}",
+      "accept": true
+    },
+    {
+      "name": "reader: an unterminated string",
+      "line": "{\"v\":2,\"op\":\"public_key\",\"key_dir\":\"x}",
+      "accept": false
+    },
+    {
+      "name": "reader: nesting 64 deep",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}",
+      "accept": false
+    },
+    {
+      "name": "reader: nesting 65 deep",
+      "line": "{\"v\":2,\"op\":\"describe\",\"next_doc\":\"x\",\"hints\":{\"lookalike\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}",
+      "accept": false
+    }
+  ],
+  "answers": [
+    {
+      "name": "allow, as the helper writes it (sorted keys)",
+      "stdout": "{\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"nonce\":\"n1\",\"sig\":{\"alg\":\"ed25519\",\"key_id\":\"k1\",\"sig\":\"c2ln\"}}\n",
+      "accept": true
+    },
+    {
+      "name": "allow without dwell_ms",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": true
+    },
+    {
+      "name": "deny",
+      "stdout": "{\"decision\":\"deny\",\"nonce\":\"n1\"}\n",
+      "accept": false
+    },
+    {
+      "name": "deny with an empty nonce (a request it could not read)",
+      "stdout": "{\"decision\":\"deny\",\"nonce\":\"\"}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, another nonce",
+      "stdout": "{\"nonce\":\"n2\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, no sig",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, sig null",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":null}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, alg p256",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"p256\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, an extra field",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"},\"more\":1}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, sig with an extra field",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\",\"more\":1}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, doc null",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":null,\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, dwell_ms null",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":null,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, dwell_ms negative",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":-1,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "allow, decision Allow",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"Allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "two allow lines",
+      "stdout": "{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n{\"nonce\":\"n1\",\"decision\":\"allow\",\"doc\":\"{}\",\"dwell_ms\":1200,\"sig\":{\"key_id\":\"k1\",\"alg\":\"ed25519\",\"sig\":\"c2ln\"}}\n",
+      "accept": false
+    },
+    {
+      "name": "nothing",
+      "stdout": "",
+      "accept": false
+    },
+    {
+      "name": "not JSON",
+      "stdout": "allow\n",
+      "accept": false
+    }
+  ]
+}

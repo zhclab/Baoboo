@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-connect-tools"
+description = "Enables the daemon_connect_tools command without any pre-configured scope."
+commands.allow = ["daemon_connect_tools"]
+
+[[permission]]
+identifier = "deny-daemon-connect-tools"
+description = "Denies the daemon_connect_tools command without any pre-configured scope."
+commands.deny = ["daemon_connect_tools"]

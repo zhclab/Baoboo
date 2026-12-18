@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-start-pairing"
+description = "Enables the daemon_start_pairing command without any pre-configured scope."
+commands.allow = ["daemon_start_pairing"]
+
+[[permission]]
+identifier = "deny-daemon-start-pairing"
+description = "Denies the daemon_start_pairing command without any pre-configured scope."
+commands.deny = ["daemon_start_pairing"]

@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-auth-test-sign-in"
+description = "Enables the auth_test_sign_in command without any pre-configured scope."
+commands.allow = ["auth_test_sign_in"]
+
+[[permission]]
+identifier = "deny-auth-test-sign-in"
+description = "Denies the auth_test_sign_in command without any pre-configured scope."
+commands.deny = ["auth_test_sign_in"]

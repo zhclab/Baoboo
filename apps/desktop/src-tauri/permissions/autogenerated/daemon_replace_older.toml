@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-replace-older"
+description = "Enables the daemon_replace_older command without any pre-configured scope."
+commands.allow = ["daemon_replace_older"]
+
+[[permission]]
+identifier = "deny-daemon-replace-older"
+description = "Denies the daemon_replace_older command without any pre-configured scope."
+commands.deny = ["daemon_replace_older"]

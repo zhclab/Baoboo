@@ -1,0 +1,160 @@
+{
+  "_note": "Shared vectors for the approval card. The TypeScript card (grants-content.ts) and the Swift helper (native/approve-helper/main.swift) are run on exactly these, and their outputs must be equal byte for byte. Edit with care: every entry is also a regression test for both. `forms` are pairs of strings that differ in bytes but are canonically equal (NFC/NFD, singletons, reordered marks); every id, path and hint key is compared byte for byte on both sides, so each pair must give the same card or the same refusal in TypeScript and Swift.",
+  "names": [
+    ["Bob"],
+    ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+    ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+    ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+    ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+    ["BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\u00e9"],
+    [
+      "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    ],
+    ["Bob\u00a0\u00a0Smith"],
+    ["Bob\u2003\u2003Smith"],
+    ["Bob\u3000Smith"],
+    ["\ufeffBob\ufeff"],
+    ["\u1680Bob\u2009\u200aSmith\u202f"],
+    ["Bob\t\n\u000b\f\rSmith"],
+    ["Bob\u2028Smith\u2029X"],
+    ["Bob\u0085Smith"],
+    ["Bob\u180eSmith"],
+    ["Bob\u200bSmith"],
+    ["Bob\u200dSmith"],
+    ["Bob\u205fSmith\u2000x"],
+    ["   "],
+    ["\u00a0\u3000"],
+    ["Bob \u2003 \u00a0 Smith  "],
+    ["Zoe\u0301"],
+    ["Cafe\u0301 Bob"],
+    ["Caf\u00e9 Bob"],
+    ["Bo\u0306b"],
+    [
+      "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301"
+    ],
+    [
+      "a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308a\u0308"
+    ],
+    ["\u0301Bob"],
+    ["\u0430\u0301lice"],
+    ["\u0430lice"],
+    ["Al\u0456\u0301ce"],
+    ["\u0412\u043e\u0301b"],
+    ["B0\u0308b"],
+    ["0\u0308"],
+    ["1\u0301234 5678"],
+    ["Bob\u0300\u0301\u0302\u0303\u0304\u0305"],
+    ["Zo\u00eb \ud83d\ude00 M\u00fcller"],
+    ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family"],
+    ["\ud83c\uddfa\ud83c\uddf8 US"],
+    [
+      "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    ],
+    ["\ud835\udc00\ud835\udc01\ud835\udc02"],
+    ["\ud83d\udc4d\ud83c\udffd ok"],
+    ["\ud840\udc00\ud840\udc01 Wang"],
+    ["\u1100\u1161\u11a8 Kim"],
+    ["\uac00\ub098\ub2e4"],
+    ["Bob 1234"],
+    ["Bob 1234 5678"],
+    ["Bob 12-34-56-78"],
+    ["\u0662\u0663\u0664\u0665 \u0666\u0667\u0668\u0669"],
+    ["\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18"],
+    ["Bob \u00b7 2345 6789"],
+    ["Bob\u2022 2345\u20226789"],
+    ["123"],
+    ["1 2 3 4"],
+    ["\u0412\u043eb"],
+    ["Bob \u0412\u043eb"],
+    ["\u0391lice"],
+    ["\u0531\u0532 Bob"],
+    ["Pip \u13a0"],
+    ["\u0430\u0440\u0440\u04cf\u0435"],
+    ["\u041a\u041c\u041d Bob"],
+    ["\u0130stanbul"],
+    ["STRASSE \u1e9e"],
+    ["\u03a3\u03a3 Bob"],
+    ["Bob\u202eevil"],
+    ["Bob\u0000x"],
+    ["Bob\u200fx\u200ex"],
+    ["Bob", "B0b"],
+    ["Bob", "B\u043eb"],
+    ["Bob", "bob"],
+    ["B0\u0308b", "Bob"],
+    ["Al1ce", "AIice"],
+    ["Zoe", "Zoe\u00a0"],
+    ["Zo\u00eb", "Zoe\u0308"],
+    ["Bob", "Bo\u200bb"]
+  ],
+  "hints": [
+    {
+      "ai_name": "Pip",
+      "owner_name": "Zoe",
+      "chats": {}
+    },
+    {
+      "ai_name": "Pip\u202e evil \u0000 text that is very very long and keeps going for more than sixty four characters",
+      "chats": {}
+    },
+    {
+      "ai_name": "  Pip\u00a0\u00a0the\u3000AI  ",
+      "owner_name": "\ufeffZoe\u2003 Lee",
+      "chats": {}
+    },
+    {
+      "ai_name": "P\u00edp\u0301",
+      "owner_name": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "chats": {}
+    },
+    {
+      "ai_name": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "owner_name": "Zo\u00eb",
+      "chats": {}
+    },
+    {
+      "ai_name": "a\u0085b\u180ec\u200bd\u2060e\u00adf",
+      "owner_name": "x\u2028y\u2029z",
+      "chats": {}
+    },
+    {
+      "ai_name": "\u0007\u001b[31mred",
+      "owner_name": "\u007f\u0080\u009f",
+      "chats": {}
+    },
+    {
+      "ai_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "owner_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "chats": {}
+    },
+    {
+      "ai_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "owner_name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "chats": {}
+    },
+    {
+      "ai_name": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "owner_name": "e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301",
+      "chats": {}
+    }
+  ],
+  "chats": [
+    "Team room",
+    "Team\u00a0\u00a0room",
+    "Caf\u00e9\u0301",
+    "\ud83d\ude00 party",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "x\u2003y\u3000z",
+    "\u202ehidden",
+    "Room 1234 5678"
+  ],
+  "forms": [
+    ["\u00e9", "e\u0301"],
+    ["\u212a", "K"],
+    ["\u00c5", "\u212b"],
+    ["\u00c5", "A\u030a"],
+    ["\uac00", "\u1100\u1161"],
+    ["a\u0323\u0301", "a\u0301\u0323"],
+    ["\u1e69", "s\u0323\u0307"],
+    ["\u1e69", "s\u0307\u0323"]
+  ]
+}

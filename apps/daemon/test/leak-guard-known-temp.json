@@ -1,0 +1,11 @@
+[
+  "adapters-connect-real.test.ts",
+  "adapters-unit.test.ts",
+  "grants-cli.test.ts",
+  "home-canary.test.ts",
+  "host-guard.test.ts",
+  "native-dialog.test.ts",
+  "platform.test.ts",
+  "session-bind-codex.test.ts",
+  "session-bind-unit.test.ts"
+]

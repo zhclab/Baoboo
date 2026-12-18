@@ -1,0 +1,8 @@
+{
+  "about": "Ed25519 PUBLIC keys that Baoboo CLI releases are signed with (base64 of the raw 32 bytes). scripts/pack-dist.mjs bakes them into the CLI bundle, install.sh and install.ps1, and refuses to publish a release signed with a key that is not listed here. Add a key with scripts/release-keygen.mjs. Private keys never go into the repository.",
+  "keys": ["x+8Kvv0BSF+zHggTOdugkZXVWYkUDhCO0LuaEpCtWz4="],
+  "watch_about": "Ed25519 PUBLIC keys of the host watch job (role watch). A watch file signed with one can only HOLD an unlisted Claude Code version (close its local route); it can never add a version, a kind or a level, and a release key never signs one. The watch key is pinned here (its private half is never in the repository); tests use a throwaway key of their own.",
+  "watch_keys": ["VUdA7rwJhsCNtdwYUMbFahI4EhVFcx2gmGYTX8xww/k="],
+  "measure_about": "Ed25519 PUBLIC keys of the measuring signer (role measure). A measured file signed with one can only ADD Claude Code versions measured in full for Ask; a release-key removal or a watch hold always wins over it. Never a release or watch key. Empty until the plan makes the key; tests use a throwaway key of their own.",
+  "measure_keys": []
+}

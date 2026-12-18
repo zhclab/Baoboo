@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-auth-interrupted"
+description = "Enables the auth_interrupted command without any pre-configured scope."
+commands.allow = ["auth_interrupted"]
+
+[[permission]]
+identifier = "deny-auth-interrupted"
+description = "Denies the auth_interrupted command without any pre-configured scope."
+commands.deny = ["auth_interrupted"]

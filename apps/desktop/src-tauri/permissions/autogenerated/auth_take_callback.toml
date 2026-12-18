@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-auth-take-callback"
+description = "Enables the auth_take_callback command without any pre-configured scope."
+commands.allow = ["auth_take_callback"]
+
+[[permission]]
+identifier = "deny-auth-take-callback"
+description = "Denies the auth_take_callback command without any pre-configured scope."
+commands.deny = ["auth_take_callback"]

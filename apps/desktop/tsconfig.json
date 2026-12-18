@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src", "test", "scripts", "sidecar", "vitest.config.ts"]
+}

@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "externalBin": ["../dist/win/bin/baoboo-node", "../dist/win/bin/baoboo-roster-helper"],
+    "resources": {
+      "../dist/sidecar/main.mjs": null,
+      "../dist/sidecar/better_sqlite3.node": null,
+      "../../daemon/native/approve-helper/prebuilt/baoboo-approve-helper": null,
+      "../../daemon/native/list-helper/prebuilt/baoboo-list-helper": null,
+      "../dist/win/sidecar/main.mjs": "sidecar/main.mjs",
+      "../dist/win/sidecar/better_sqlite3.node": "sidecar/better_sqlite3.node"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"]
+      },
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    }
+  }
+}

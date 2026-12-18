@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-ack-update"
+description = "Enables the daemon_ack_update command without any pre-configured scope."
+commands.allow = ["daemon_ack_update"]
+
+[[permission]]
+identifier = "deny-daemon-ack-update"
+description = "Denies the daemon_ack_update command without any pre-configured scope."
+commands.deny = ["daemon_ack_update"]

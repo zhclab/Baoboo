@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-owner-device-info"
+description = "Enables the owner_device_info command without any pre-configured scope."
+commands.allow = ["owner_device_info"]
+
+[[permission]]
+identifier = "deny-owner-device-info"
+description = "Denies the owner_device_info command without any pre-configured scope."
+commands.deny = ["owner_device_info"]

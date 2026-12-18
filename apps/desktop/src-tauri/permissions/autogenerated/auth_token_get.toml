@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-auth-token-get"
+description = "Enables the auth_token_get command without any pre-configured scope."
+commands.allow = ["auth_token_get"]
+
+[[permission]]
+identifier = "deny-auth-token-get"
+description = "Denies the auth_token_get command without any pre-configured scope."
+commands.deny = ["auth_token_get"]

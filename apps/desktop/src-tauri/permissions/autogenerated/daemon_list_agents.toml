@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-list-agents"
+description = "Enables the daemon_list_agents command without any pre-configured scope."
+commands.allow = ["daemon_list_agents"]
+
+[[permission]]
+identifier = "deny-daemon-list-agents"
+description = "Denies the daemon_list_agents command without any pre-configured scope."
+commands.deny = ["daemon_list_agents"]

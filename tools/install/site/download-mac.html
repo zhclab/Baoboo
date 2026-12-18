@@ -1,0 +1,51 @@
+<section
+  id="mac-download"
+  data-base="https://heybaoboo.com/mac"
+  data-keys="x+8Kvv0BSF+zHggTOdugkZXVWYkUDhCO0LuaEpCtWz4="
+>
+  <h2>Baoboo for Mac</h2>
+  <p data-loading>Checking the newest version ...</p>
+  <div data-choices></div>
+
+  <section data-choice="signed-dmg" hidden>
+    <h3>Download for Mac <span data-recommended>(recommended)</span></h3>
+    <p>
+      <a data-dmg href="#mac-download">Download Baoboo <span data-version></span> (.dmg)</a>
+    </p>
+    <p>
+      Open the downloaded file and drag Baoboo onto the Applications icon in the window that opens.
+      This copy is signed with Baoboo's Apple Developer ID and notarised by Apple, and macOS's own
+      check accepted it before we published it. The first time you open it, macOS asks whether you
+      want to open an app downloaded from the internet; click Open.
+    </p>
+  </section>
+
+  <section data-choice="command">
+    <h3>Install from Terminal <span data-recommended>(recommended)</span></h3>
+    <p>
+      Open Terminal (in Applications &gt; Utilities). Paste this line and press Return; it only
+      downloads the installer, it does not run it:
+    </p>
+    <pre><code>curl --proto '=https' --proto-redir '=https' -fsSL https://heybaoboo.com/mac/install-macos.sh -o install-macos.sh</code></pre>
+    <p data-script hidden>
+      To check the installer before you run it, run <code>shasum -a 256 install-macos.sh</code>. It
+      should print <code data-script-sha256></code>, the installer of Baoboo
+      <span data-version></span>. If it prints something else, you did not get the installer this
+      page names; do not run it.
+    </p>
+    <p>Then run it:</p>
+    <pre><code>sh install-macos.sh</code></pre>
+    <p>
+      This installs the Baoboo app and tries to add the baoboo command. You do not need Node.js: the
+      command uses the copy inside the app. Before it installs anything, it checks it against
+      Baoboo's release signature. It installs or updates Baoboo in Applications, and usually needs
+      no administrator password. If an app from another install can't be replaced, the installer
+      says so and tells you what to do.
+    </p>
+    <p>To update Baoboo later, run the same download and install commands.</p>
+    <p>To remove what it added, run:</p>
+    <pre><code>sh install-macos.sh --uninstall</code></pre>
+    <p>On macOS 26.4, the copy we tested opened without a warning.</p>
+  </section>
+  <script type="module" src="download-choice.mjs"></script>
+</section>

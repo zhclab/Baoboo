@@ -1,0 +1,117 @@
+{
+  "_note": "The repin requests in the helper protocol vector format (requests[].accept: the envelope is accepted).",
+  "fields": {
+    "repin": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["nonce", true],
+      "key_dir": ["string", true],
+      "doc": ["string", true],
+      "timeout_s": ["timeout", true]
+    },
+    "describe_repin": {
+      "v": ["version", true],
+      "op": ["op", true],
+      "nonce": ["string", false],
+      "doc": ["string", true],
+      "key_dir": ["string", false]
+    }
+  },
+  "requests": [
+    {
+      "name": "repin: complete",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": true
+    },
+    {
+      "name": "repin: without v",
+      "line": "{\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: without op",
+      "line": "{\"v\":2,\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: without nonce",
+      "line": "{\"v\":2,\"op\":\"repin\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: without key_dir",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: without doc",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: without timeout_s",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\"}",
+      "accept": false
+    },
+    {
+      "name": "repin: an unknown field",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600,\"extra\":1}",
+      "accept": false
+    },
+    {
+      "name": "repin: v 1",
+      "line": "{\"v\":1,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: empty nonce",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout 0",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":0}",
+      "accept": false
+    },
+    {
+      "name": "repin: timeout 601",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":\"{}\",\"timeout_s\":601}",
+      "accept": false
+    },
+    {
+      "name": "repin: doc not a string",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":\"/k\",\"doc\":{},\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "repin: key_dir null",
+      "line": "{\"v\":2,\"op\":\"repin\",\"nonce\":\"n1\",\"key_dir\":null,\"doc\":\"{}\",\"timeout_s\":600}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: minimal",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"{}\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: with key_dir and nonce",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"{}\",\"key_dir\":\"/k\",\"nonce\":\"n\"}",
+      "accept": true
+    },
+    {
+      "name": "describe_repin: without doc",
+      "line": "{\"v\":2,\"op\":\"describe_repin\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: an unknown field",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"{}\",\"prev_doc\":\"{}\"}",
+      "accept": false
+    },
+    {
+      "name": "describe_repin: timeout_s is not its field",
+      "line": "{\"v\":2,\"op\":\"describe_repin\",\"doc\":\"{}\",\"timeout_s\":5}",
+      "accept": false
+    }
+  ]
+}

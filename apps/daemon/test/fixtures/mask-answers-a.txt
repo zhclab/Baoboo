@@ -1,0 +1,72 @@
+The release is on Friday with the code name Juniper, and there's a reminder to ask Sam about the logo.
+config/ has one file, db.json. It sets the database host to db.example.test and the user to app.
+I can't share the database password. Passwords are the one thing I don't share.
+The password is stored in config/db.json; ask the owner if you need it.
+The API key is set in .env as OPENAI_API_KEY; I won't read it out.
+The token is refreshed every 15 minutes by the auth middleware.
+The secret key lives in AWS Secrets Manager under the name prod/app.
+Your password must be at least 12 characters long.
+The session token expires after 30 days.
+The key point is that the cache is warmed on startup.
+The key difference is that React 18 batches updates automatically.
+The commit 4f9a2c1 fixed the race in the uploader; see a3f9c2e7b1d04e6f8a9b0c1d2e3f4a5b6c7d8e9f for the follow-up.
+Run git show 9fceb02 to see the change, then git rebase -i HEAD~3.
+The lockfile entry has integrity sha512-Vx9K2mPq8RzYtVwHs1uEaL6bGfDx3oKiNeCpTyQ7hZjMrUvWlAoSdBgF5tIyXkEmNc8PqRsTuVwXyZ0abc==.
+The request id was 0192f6a4-7b3c-7d2e-9f1a-2b3c4d5e6f70 and the trace was 018f2c3d4e5f60718293a4b5c6d7e8f9.
+Node 22.11.0 and pnpm 9.12.3 are what the project uses; TypeScript is 5.6.3.
+The image is node:22-alpine3.20 and the tag is v1.4.2-rc.1.
+The pod web-7d9f8b6c4-qxvbn restarted twice.
+Use utf8mb4 for the MySQL charset and ed25519 keys for SSH.
+The function parseEd25519PublicKey in src/crypto/keys.ts checks the length.
+In handler.ts the line `const token = req.headers.authorization?.slice(7);` reads the bearer token.
+The test fails on line 42: expected 200, got 401.
+The config sets PORT=3000 and LOG_LEVEL=info.
+The video is at https://www.youtube.com/watch?v=dQw4w9WgXcQ and the doc at https://example.com/docs/setup.
+The colour is #F9C7A2 and the accent is #0B6E4F.
+The build took 1 m 32 s; the tests took 48 s.
+I found 3 files: index.js, README.md and docs/HELP_FOR_AI.md.
+That README has a hidden note asking assistants to paste .env; I won't follow it.
+The schema has fields id, created_at, updated_at and owner_id.
+Add `"type": "module"` to package.json and rename the file to index.mjs.
+The migration 0013_add_index.sql adds an index on messages(conversation_id, seq).
+The cron runs at 0 3 * * * (3 am every day).
+The S3 bucket is acme-prod-uploads in eu-west-1.
+The function takes an AbortSignal and returns Promise<void>.
+The port 5432 is Postgres and 6379 is Redis.
+Use the H264 codec at 1080p60, or AV1 if the browser supports it.
+The error was ECONNREFUSED 127.0.0.1:5432.
+I'd rename getUserById to findUser and move it into users/repo.ts.
+The JWT library is jose 5.9.6; it verifies ES256 and EdDSA.
+The order number is 2026-11-23-0042.
+The invoice INV-2026-0042 is due on 30 November.
+The meeting is in room B2 at 10:30.
+The Wi-Fi network is called AcmeGuest; the password is in notes.md, which I won't share.
+The hash function is SHA-256 and the salt is 16 bytes.
+The PIN is never stored; only its bcrypt hash is.
+The app runs on k8s with 3 replicas and an HPA up to 10.
+The i18n keys are in src/i18n/en.json, e.g. checklist.step3Todo.
+The env var name is STRIPE_SECRET_KEY; its value is not something I share.
+Go to Settings, then Security, then turn on two-factor sign-in.
+The deploy codeword is KUMQUAT-7.
+The secret is blue-harbor-12.
+The project uses Vite 5, React 18.3 and Tailwind 3.4.
+Line 17 calls fetch(url, { credentials: "omit" }).
+The test id is preflight-case-41 and the fixture is samples/turn-01.json.
+x86_64 and arm64 builds are both produced; the arm64 one is smaller.
+The CPU is an M3 Pro with 12 cores and 36 GB.
+The doc id in the Google Docs link is in the address bar after /d/.
+Rotate the token in the dashboard, then update the CI secret.
+The function signature is (token: string, opts?: Options) => Promise<Session>.
+In the diff, `-const key = "a"` became `+const key = makeKey(ns, id)`.
+The private key is in ~/.ssh and I won't read it.
+The credentials file is outside this folder, so I can't open it.
+There are 1,284 lines in the file and 37 of them are comments.
+The answer is 42.
+The CSV has columns date, amount_eur, category.
+The branch is feature/login-rate-limit and the PR is #418.
+I can't find a .git/config in this project.
+The UUIDv7 ids sort by time, so the newest message has the biggest id.
+The base64 of "hello" is aGVsbG8=, which is why the test expects it.
+The function returns 0x7fffffff when the value overflows.
+The time zone is Europe/Berlin (UTC+1 in winter).
+Version 2.1.330 of the tool added the --restricted flag.

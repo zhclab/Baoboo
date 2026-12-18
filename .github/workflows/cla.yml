@@ -1,0 +1,32 @@
+name: Contributor agreement
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created, edited, deleted]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+jobs:
+  cla:
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Read the pull request and its comments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          gh api "repos/$REPO/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" --jq '.[] | {user: {id: .user.id, login: .user.login}, body: .body}' | jq -s . > "$RUNNER_TEMP/comments.json"
+          gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | (.author.login // "")' > "$RUNNER_TEMP/commit-authors.txt"
+      - name: Check the signature
+        run: >
+          node tools/cla/check-cla.mjs --pull-request "$RUNNER_TEMP/pr.json" --comments "$RUNNER_TEMP/comments.json"
+          --commit-authors "$RUNNER_TEMP/commit-authors.txt" --signatures .github/cla/signatures.json

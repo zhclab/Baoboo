@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-pause"
+description = "Enables the daemon_pause command without any pre-configured scope."
+commands.allow = ["daemon_pause"]
+
+[[permission]]
+identifier = "deny-daemon-pause"
+description = "Denies the daemon_pause command without any pre-configured scope."
+commands.deny = ["daemon_pause"]

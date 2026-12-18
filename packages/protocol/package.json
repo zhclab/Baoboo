@@ -1,0 +1,32 @@
+{
+  "name": "@baoboo/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./grants": "./src/grants.ts",
+    "./client-kind": "./src/client-kind.ts",
+    "./text": "./src/text.ts",
+    "./reconnect": "./src/reconnect.ts",
+    "./ask": "./src/ask/index.ts",
+    "./ask/wire": "./src/ask/wire.ts",
+    "./ask/status": "./src/ask/status.ts",
+    "./host-measured": "./src/host-measured.ts",
+    "./release-accept": "./src/release-accept.ts",
+    "./markdown": "./src/markdown.ts",
+    "./mention-names": "./src/mention-names.ts",
+    "./message-preview": "./src/message-preview.ts"
+  },
+  "sideEffects": false
+}

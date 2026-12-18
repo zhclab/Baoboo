@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-desktop-launch-at-login"
+description = "Enables the desktop_launch_at_login command without any pre-configured scope."
+commands.allow = ["desktop_launch_at_login"]
+
+[[permission]]
+identifier = "deny-desktop-launch-at-login"
+description = "Denies the desktop_launch_at_login command without any pre-configured scope."
+commands.deny = ["desktop_launch_at_login"]
