@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
 import { formatBaobooId } from "@baoboo/protocol";
-import { ConfigStore, selectAgent, serverUrl, workspacesDir } from "../core/config.js";
+import { ConfigStore, selectAgent, serverUrl } from "../core/config.js";
+import { movedNote } from "../core/drive.js";
 import { holderLabel, readLock } from "../core/lock.js";
 import { claudeConfigDir } from "../core/host-config.js";
-import { askForkIdsOf, removeCliHomes } from "../core/local-leftovers.js";
+import { askForkIdsOf } from "../core/local-leftovers.js";
 import { ASK_FORKS_FOLDER } from "../tasks/host-facts.js";
 import {
   finishInterrupted,
   finishRemoval,
+  stillThereLine,
   updateRemovingNote,
   writeRemovingNote,
 } from "../core/interrupted.js";
@@ -61,8 +63,10 @@ export async function logoutCommand(o: {
   });
   for (const h of finished.removed)
     out(`Finished removing ${formatBaobooId(h)} from this computer: its local data is gone.`);
+  for (const x of finished.left)
+    problem(stillThereLine(x.handle ? formatBaobooId(x.handle) : "an AI you removed", x.paths));
   guard();
-  if (cfg.agents.length === 0 && finished.removed.length > 0)
+  if (cfg.agents.length === 0 && finished.removed.length + finished.left.length > 0)
     return finished.removed.map(formatBaobooId);
   const targets = o.all ? cfg.agents : [selectAgent(cfg, o.agent)];
   await flushPendingRevokes(o.home, {
@@ -74,7 +78,8 @@ export async function logoutCommand(o: {
   });
   guard();
   const removed: string[] = [];
-  for (const a of targets) {
+  const failed: Error[] = [];
+  const signOut = async (a: (typeof targets)[number]): Promise<void> => {
     const name = formatBaobooId(a.handle);
     const dir = store.paths.agentDir(a.device_id);
     const holder = readLock(path.join(dir, "engine.lock"));
@@ -140,14 +145,12 @@ export async function logoutCommand(o: {
       !(await waitEngineReleased(o.home, a.device_id, { out: problem, waitMs: o.waitMs }))
     ) {
       problem(
-        `${name} is still finishing what it was working on; its data in ${dir} was kept. It no longer starts here; delete that folder once it has stopped.`,
+        `${name} is still finishing what it was working on, so its local data is still here. It won't start here again. Nothing for you to do: Baoboo erases it once that work is done, or the next time it starts.`,
         dir,
       );
-      continue;
+      return;
     }
     guard();
-    for (const f of removeCliHomes(workspacesDir(cfg), a.handle, a.device_id))
-      problem(`A folder of ${name} could not be removed: ${f}. Delete it yourself.`, f);
     const claudeDir = claudeConfigDir(env);
     const left = finishRemoval(
       o.home,
@@ -170,18 +173,34 @@ export async function logoutCommand(o: {
       );
     if (left.forks.unreadable)
       problem(
-        `Baoboo could not read ${name}'s list of the copies of your Claude Code chats it made to answer friends, so they may still be in ${path.join(claudeDir, "projects", ASK_FORKS_FOLDER)}. Delete its files yourself once no other AI on this computer answers friends. To remove that whole folder with the rest of Baoboo, run:\n  baoboo uninstall --delete-keys`,
+        `Baoboo could not read ${name}'s list of the copies of your Claude Code chats it made to answer friends, or of what it added to your projects, so it kept the list in ${dir} and tries again the next time it starts. The copies are in ${path.join(claudeDir, "projects", ASK_FORKS_FOLDER)}. To remove that whole folder with the rest of Baoboo, run:\n  baoboo uninstall --delete-keys`,
       );
     if (left.notRemoved.length > 0)
       problem(
         `${left.notRemoved.length} cop${left.notRemoved.length === 1 ? "y" : "ies"} of your Claude Code chats that ${name} made to answer friends could not be removed. Delete the files named ${left.notRemoved.map((i) => `${i}.jsonl`).join(", ")} in ${path.join(claudeDir, "projects")}.`,
       );
-    for (const f of left.marksLeft)
-      problem(`A file of ${name} could not be removed: ${f}. Delete it yourself.`, f);
+    if (left.unshared) out(`Took Baoboo's lines out of your project at ${left.unshared}.`);
+    if (left.moved.length > 0) out(movedNote(left.moved));
+    for (const l of left.shareLeft)
+      problem(
+        `Baoboo couldn't take its lines out of ${l.file} (${l.why}). It tries again the next time it starts. To do it yourself: ${l.edit}.`,
+        l.file,
+      );
+    for (const f of [...left.homesLeft, ...left.marksLeft])
+      problem(
+        `A file or folder of ${name} could not be removed: ${f}. Baoboo tries again the next time it starts; you can also delete it yourself.`,
+        f,
+      );
+    const gone =
+      left.left.length > 0
+        ? `Removed ${name} from this computer, but not everything could be erased yet (see above). Baoboo tries again the next time it starts.`
+        : told.done || final
+          ? `Removed ${name} from this computer: its device key and local data in ${dir} are gone.`
+          : `Removed ${name} from this computer: its local data in ${dir} is gone.`;
     out(
       told.done || final
-        ? `Removed ${name} from this computer: its device key and local data in ${dir} are gone.`
-        : `Removed ${name} from this computer: its local data in ${dir} is gone. A copy of its device key is kept in ${pendingKeyFile(o.home, a.device_id)} so the removal can be signed later; it is deleted once Baoboo confirms.`,
+        ? gone
+        : `${gone} A copy of its device key is kept in ${pendingKeyFile(o.home, a.device_id)} so the removal can be signed later; it is deleted once Baoboo confirms.`,
     );
     out(
       told.done
@@ -190,6 +209,15 @@ export async function logoutCommand(o: {
           ? `${name}: ${finalRevokeLine(final)}`
           : `Baoboo couldn't let the app know yet. It keeps trying while it runs here; until then the app still lists this computer for ${name}.`,
     );
-  }
+  };
+  for (const a of targets)
+    try {
+      await signOut(a);
+    } catch (e) {
+      if (!o.all || e instanceof HomeChangedError) throw e;
+      failed.push(e as Error);
+    }
+  if (failed.length === 1) throw failed[0];
+  if (failed.length > 1) throw new Error(failed.map((e) => e.message).join("\n"));
   return removed;
 }

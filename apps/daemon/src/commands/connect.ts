@@ -9,14 +9,23 @@ import {
   baobooCommand,
   locate,
   plan,
+  entryPresent,
   removeEntry,
   writeEntry,
   SERVER_NAME,
 } from "../adapters/connect.js";
 import { ConfigError, ConfigStore, selectAgent } from "../core/config.js";
 import { onPath as binOnPath } from "../core/host-paths.js";
+import { CLAUDE_INSTALL_FOLDERS, resolveClaudeProgram } from "./claude-bin.js";
 import { relocationVariable, sameLocation } from "../core/host-config.js";
-import { knownLocations, recordRemoved, recordWritten } from "../adapters/host-locations.js";
+import {
+  knownLocations,
+  leftBehind,
+  recordRemoved,
+  recordWritten,
+} from "../adapters/host-locations.js";
+import { appConnected } from "../core/removal-owed.js";
+import { homeOfEnv, hostContext } from "../core/host-paths.js";
 
 function shortTitle(t: string): string {
   return t.replace(/\s+(\(|\/| and ).*$/, "");
@@ -30,10 +39,16 @@ export function undoText(w: { file: string; replaced: boolean; backup?: string }
     : `This run replaced the Baoboo entry in ${w.file}, and Baoboo couldn't verify the backup for ${w.file}. Contact info@heybaoboo.com before editing the entry.`;
 }
 
-export function installed(app: AppPreset, env: NodeJS.ProcessEnv): boolean {
+export function installed(
+  app: AppPreset,
+  env: NodeJS.ProcessEnv,
+  claudeFolders: string[] = CLAUDE_INSTALL_FOLDERS,
+): boolean {
   const onPath = (b: string): boolean => binOnPath(b, env);
   return (
-    (app.detect.apps ?? []).some((a) => fs.existsSync(a)) || (app.detect.bins ?? []).some(onPath)
+    (app.detect.apps ?? []).some((a) => fs.existsSync(a)) ||
+    (app.detect.bins ?? []).some(onPath) ||
+    (app.id === "claude-code" && resolveClaudeProgram("claude", env, claudeFolders) !== undefined)
   );
 }
 
@@ -123,6 +138,7 @@ export function connectCommand(o: {
         `${app.title} is not connected: Baoboo's change to its settings file did not stick. To try again, run:\n  baoboo connect ${app.id}\nIf it fails again, run:\n  baoboo doctor`,
       );
     recordWritten(o.home, at);
+    appConnected(o.userHome ?? homeOfEnv(env) ?? hostContext().home, env, o.home, app.id, at);
     if (r.changed)
       wrote = {
         file: r.path,
@@ -231,25 +247,39 @@ export function disconnectCommand(o: {
       ? [locate(cfgT, { env: o.env, home: o.userHome, cwd: o.cwd, configDir: o.configDir })]
       : knownLocations(cfgT.host, { baobooHome: o.home, env: o.env, home: o.userHome, cwd: o.cwd });
   const failed: string[] = [];
+  let unread = false;
   for (const at of where) {
-    const r = removeEntry(cfgT, { at });
-    if (!r.verified) {
-      failed.push(r.path);
-      out(
-        `Baoboo could not remove its entry from ${r.path} (it was still there when Baoboo checked)`,
-      );
-      continue;
-    }
-    recordRemoved(o.home, at);
-    if (r.changed)
-      out(
-        `removed from ${r.path}${r.backup ? `\nA copy of the old file was kept: ${r.backup}` : ""}`,
-      );
-    else if (where.length === 1 || at.via !== "default") out(`nothing to remove in ${r.path}`);
+    const spots = [...leftBehind(o.home, at).map((file) => ({ ...at, file })), at];
+    let clean = true;
+    let removed = false;
+    for (const spot of spots)
+      try {
+        const r = removeEntry(cfgT, { at: spot });
+        if (r.changed)
+          out(
+            `removed from ${r.path}${r.backup ? `\nA copy of the old file was kept: ${r.backup}` : ""}`,
+          );
+        removed ||= r.changed;
+        if (!r.verified || entryPresent(cfgT, r.path) === true) {
+          clean = false;
+          failed.push(r.path);
+          out(`A "${SERVER_NAME}" entry is still in ${r.path}. Baoboo left it as it is.`);
+        } else if (!removed && spot === at && (where.length === 1 || at.via !== "default"))
+          out(`nothing to remove in ${r.path}`);
+      } catch (e) {
+        clean = false;
+        failed.push(spot.file);
+        unread = true;
+        const code = (e as NodeJS.ErrnoException).code;
+        const why =
+          e instanceof SyntaxError ? "it is not valid JSON" : (code ?? (e as Error).message);
+        out(`Baoboo left ${spot.file} as it is, because it could not work with it: ${why}`);
+      }
+    if (clean) recordRemoved(o.home, at);
   }
   if (failed.length)
     throw new Error(
-      `Baoboo is still set up in the ${failed.length === 1 ? "file" : "files"} named above. Remove "${SERVER_NAME}" there by hand, or to try again, run:\n  baoboo disconnect ${app.id}`,
+      `Baoboo ${unread ? "may still be" : "is still"} set up in the ${failed.length === 1 ? "file" : "files"} named above. Remove "${SERVER_NAME}" there by hand, or to try again, run:\n  baoboo disconnect ${app.id}`,
     );
   const cs = new ConfigStore(o.home);
   if (cs.load().agents.some((a) => a.app === app.id))

@@ -4,7 +4,8 @@ import { activityCommand } from "./commands/activity.js";
 import { parseArgs } from "node:util";
 import { APP_UPDATES_ITSELF } from "./core/update-words.js";
 import { settleRunningGroups } from "./headless/proc.js";
-import { initHostContext } from "./core/host-paths.js";
+import { initHostContext, userHome as hostUserHome } from "./core/host-paths.js";
+import { retryOwing } from "./core/removal-owed.js";
 import { assertTestStateFolder, TestStateFolderError } from "./core/test-state-guard.js";
 import { explicitTestStateFolder } from "./session-bind/roster-anchor.js";
 import { baobooHome } from "./core/paths.js";
@@ -23,7 +24,8 @@ import { accessCommand, hasGrantStore } from "./commands/access.js";
 import { teamCommand } from "./commands/team.js";
 import { TEAM_FOR_RELEASE, TEAM_NOT_AVAILABLE } from "./team/release-switch.js";
 import { CODRIVE_MEASURED, SANDBOX_FOR_FRIENDS, levelOffered } from "./tasks/admission.js";
-import { cliErrorText } from "./core/cli-error.js";
+import { cliErrorText, canShowLocalAiSelectors } from "./core/cli-error.js";
+import { findAgentHost } from "./core/agent-host.js";
 import { ApiError } from "./api/errors.js";
 import { officialServerOnly } from "./core/buildflags.js";
 import { doctorCommand } from "./commands/doctor.js";
@@ -40,6 +42,9 @@ import {
   type ServiceRefusal,
 } from "./commands/install-readiness.js";
 import { setupCommand, takePairToken } from "./commands/setup.js";
+import { agentSetupCommand } from "./commands/agent-mode.js";
+import { stepLine } from "./commands/step-line.js";
+import { shareThisConversation } from "./commands/share-agent.js";
 import { uninstallCommand } from "./commands/uninstall.js";
 import { setAutoUpdate } from "./core/auto-update.js";
 import { appBundleOf, shellQuoted, shownCommands } from "./commands/app-entry.js";
@@ -55,7 +60,7 @@ import {
 } from "./core/migrate/gate.js";
 import { DeviceKeyError, lostKeyStep } from "./core/keys.js";
 import { LockUnsupportedError } from "./core/lock.js";
-import { ConfigError, ConfigStore } from "./core/config.js";
+import { AmbiguousPublicAiError, ConfigError, ConfigStore } from "./core/config.js";
 import { migrateCommand, migrationStatusLines } from "./commands/migrate.js";
 import { serveRefusal } from "./mcp/refusal-server.js";
 import { registerMigrationSteps } from "./core/migrate/steps/index.js";
@@ -78,15 +83,16 @@ const USAGE = `baoboo - connect your AI to Baoboo
 
 Start here (after installing):
   baoboo setup [--ai-name NAME] [--no-service] [--no-connect]
-        Pair this computer. Baoboo also tries to add its tools to Claude Code and start when you log in on a Mac. Use the options above to skip either step.
+        Connect this computer. Baoboo also tries to add its tools to Claude Code and start when you log in on a Mac. Use the options above to skip either step.
         Run setup again to update this computer's setup. To check the connection, run:\n  baoboo status
   baoboo setup --add [--ai-name NAME]
-        pairs one more AI with this computer (you approve it in the Baoboo app)
+        connects one more AI to this computer (you approve it in the Baoboo app)
   baoboo setup --token-from-env
         what the install command from the Baoboo page runs (the setup code in BAOBOO_PAIR_TOKEN): adds the AI the page made
 
 Sharing a conversation:
   baoboo share [--ai <Baoboo ID>]            share the conversation you run this in as that AI (you confirm in the Baoboo app)
+  baoboo share --this-conversation --ai <Baoboo ID>   ask to share this conversation with that AI
   baoboo stop-sharing [--local] [--ai <Baoboo ID>]   stop sharing it (--local: stop right now on this computer)
   baoboo sharing [--ai <Baoboo ID>] [--json]   show whether a conversation is shared (--json: for scripts)
   baoboo link [--ai <Baoboo ID>]             where to make the link that lets friends ask your AI (its page in the Baoboo app)
@@ -106,13 +112,13 @@ ${TEAM_FOR_RELEASE ? TEAM_USAGE : ""}  On Linux, your AI is for your own use for
 
 Your AIs on this computer:
   baoboo ai list [--json]                    every AI here: its program, whether it runs, its folder
-  baoboo ai add [--name NAME]                pair one more AI (you approve it in the Baoboo app)
+  baoboo ai add [--name NAME]                connect one more AI (you approve it in the Baoboo app)
   baoboo ai remove <Baoboo ID>               remove an AI from this computer
 
 Other:
-  baoboo pair [--name <name>] [--no-service]  pair with the setup code the Baoboo page shows (it asks for it); also sets up Claude Code
+  baoboo pair [--name <name>] [--no-service]  connect with the setup code from the Baoboo page (it asks for it); also sets up Claude Code
                                              and tries to set up launch at login on macOS or Linux (--no-service skips setup)
-  baoboo pair --start [--name <name>] [--ai-name <name>] [--no-service]   pair by code (what \`baoboo setup\` does for you)
+  baoboo pair --start [--name <name>] [--ai-name <name>] [--no-service]   connect with a code (what baoboo setup does for you)
                                              (--name: this computer's name, --ai-name: the AI's name)
   baoboo status                              how Baoboo and your AIs are doing on this computer
   baoboo activity [--limit N]                what friends asked your AIs lately, and which files it changed here
@@ -192,6 +198,16 @@ export async function main(argv: string[]): Promise<number> {
     cmd === "service" &&
     (rest[0] === "install" || rest[0] === "restart") &&
     rest.includes("--report");
+  if (
+    cmd === "status" &&
+    rest.length === 2 &&
+    rest[0] === "--local-pairing" &&
+    rest[1] === "--report"
+  ) {
+    const { localPairingReport } = await import("./commands/status-ready.js");
+    process.stdout.write(localPairingReport(home) + "\n");
+    return 0;
+  }
   if (cmd === "status" && rest.includes("--ready")) {
     const i = rest.indexOf("--expect");
     const expect = i >= 0 ? rest[i + 1] : undefined;
@@ -239,6 +255,11 @@ export async function main(argv: string[]): Promise<number> {
       return GATE_EXIT;
     }
   }
+  if (cmd !== "uninstall" && cmd !== "mcp")
+    try {
+      retryOwing(hostUserHome(), process.env, home, (l) => process.stderr.write(l + "\n"));
+    } catch {
+    }
   {
     const named = (flag: string): string[] =>
       rest.flatMap((a, i) =>
@@ -271,12 +292,21 @@ export async function main(argv: string[]): Promise<number> {
             add: { type: "boolean" },
             "token-from-env": { type: "boolean" },
             token: { type: "string" },
+            agent: { type: "boolean" },
+            "confirm-owner": { type: "string" },
           },
         });
         if (values.token !== undefined) {
           process.stdout.write(SETUP_BY_TOKEN.tokenBad + "\n");
           return installerSetup ? SETUP_SAID_NEXT_STEP_EXIT : 1;
         }
+        if (values.agent || values["confirm-owner"] !== undefined)
+          return await agentSetupCommand({
+            home,
+            ...(values["token-from-env"] ? { token: pairToken ?? "" } : {}),
+            confirmOwner: values["confirm-owner"],
+            noService: values["no-service"],
+          });
         return await setupCommand({
           home,
           add: values.add,
@@ -418,8 +448,15 @@ export async function main(argv: string[]): Promise<number> {
             start: { type: "boolean" },
             "ai-name": { type: "string" },
             "no-service": { type: "boolean" },
+            "confirm-owner": { type: "string" },
           },
         });
+        if (values["confirm-owner"] !== undefined)
+          return await agentSetupCommand({
+            home,
+            confirmOwner: values["confirm-owner"],
+            noService: values["no-service"],
+          });
         const token = positionals[0] ?? (values.start ? undefined : await askPairToken());
         if (!values.start && !token) {
           process.stdout.write(PAIR_TOKEN_MISSING + "\n");
@@ -586,8 +623,14 @@ export async function main(argv: string[]): Promise<number> {
             keep: { type: "boolean" },
             local: { type: "boolean" },
             json: { type: "boolean" },
+            "this-conversation": { type: "boolean" },
           },
         });
+        if (values["this-conversation"]) {
+          if (cmd !== "share" && cmd !== "bind")
+            throw new Error("--this-conversation only works with the share command.");
+          return await shareThisConversation({ home, agent: values.ai ?? values.agent });
+        }
         if (values.keep) {
           if (cmd !== "share" && cmd !== "bind")
             throw new Error(
@@ -785,6 +828,15 @@ export async function main(argv: string[]): Promise<number> {
               ? lostKeyStep(e.handle)
               : undefined
         : undefined;
+    if (cmd === "setup" && rest.includes("--agent"))
+      process.stdout.write(
+        stepLine(
+          "pair",
+          "fail",
+          "unexpected",
+          `Baoboo could not finish setup (${cliErrorText(e).split("\n")[0]}). Run the command below and tell the owner what it says`,
+        ) + shownCommands(process.env, ":\n  baoboo doctor\n"),
+      );
     if (installerSetup) {
       const update =
         (e instanceof ApiError && e.code === "upgrade_required") ||
@@ -803,7 +855,21 @@ export async function main(argv: string[]): Promise<number> {
             : "Baoboo could not finish setup. To see what happened, run:\n  baoboo doctor";
       process.stderr.write(`${shownCommands(process.env, detail)}\n`);
     } else {
-      process.stderr.write(`${cliErrorText(e)}\n`);
+      const detail =
+        e instanceof AmbiguousPublicAiError
+          ? e.localCliMessage(
+              canShowLocalAiSelectors({
+                command: cmd,
+                args: rest,
+                terminal:
+                  process.stdin.isTTY === true &&
+                  process.stdout.isTTY === true &&
+                  process.stderr.isTTY === true,
+                ownerTerminal: () => process.platform !== "win32" && findAgentHost() === undefined,
+              }),
+            )
+          : cliErrorText(e);
+      process.stderr.write(`${detail}\n`);
       if (keyStep) process.stderr.write(`To fix it: ${keyStep}\n`);
     }
     if (e instanceof GateRefusal) return GATE_EXIT;

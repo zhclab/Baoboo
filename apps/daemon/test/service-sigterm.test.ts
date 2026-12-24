@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import { spawnLeashed } from "./leash.js";
 import path from "node:path";
@@ -28,7 +29,7 @@ function start(
   const p = spawnLeashed(process.execPath, [BIN, "run"], {
     cwd: daemonRoot,
     stdio: ["ignore", "pipe", "pipe"],
-    env: {
+    env: fixtureApiEnv(home, {
       PATH: process.env.PATH,
       HOME: home,
       BAOBOO_HOME: home,
@@ -36,7 +37,7 @@ function start(
       BAOBOO_TEST: "1",
       TMPDIR: home,
       ...(service ? { BAOBOO_SERVICE: "1" } : {}),
-    },
+    }),
   });
   kids.push(p);
   p.stdout!.on("data", (b: Buffer) => (text += b.toString()));
@@ -82,14 +83,14 @@ describe("a SIGTERM'd login program is started again by the service", () => {
     const stop = spawn(process.execPath, [BIN, "run", "--stop"], {
       cwd: daemonRoot,
       stdio: "ignore",
-      env: {
+      env: fixtureApiEnv(home, {
         PATH: process.env.PATH,
         HOME: home,
         BAOBOO_HOME: home,
         BAOBOO_NO_UPDATE_CHECK: "1",
         BAOBOO_TEST: "1",
         TMPDIR: home,
-      },
+      }),
     });
     kids.push(stop);
     expect(await new Promise((res) => stop.once("exit", res))).toBe(0);
@@ -133,12 +134,12 @@ describe("u12-a SIGTERM while the owner's stop already drains keeps the stop's 0
     const lines: string[] = [];
     const run = runMain({
       home,
-      env: {
+      env: fixtureApiEnv(home, {
         BAOBOO_HOME: home,
         BAOBOO_SERVICE: "1",
         BAOBOO_NO_UPDATE_CHECK: "1",
         BAOBOO_TEST: "1",
-      },
+      }),
       out: (l) => lines.push(l),
     });
     await socketUp(home);
@@ -152,12 +153,12 @@ describe("u12-a SIGTERM while the owner's stop already drains keeps the stop's 0
     const home = shortHome();
     const run = runMain({
       home,
-      env: {
+      env: fixtureApiEnv(home, {
         BAOBOO_HOME: home,
         BAOBOO_SERVICE: "1",
         BAOBOO_NO_UPDATE_CHECK: "1",
         BAOBOO_TEST: "1",
-      },
+      }),
       out: () => undefined,
     });
     await socketUp(home);

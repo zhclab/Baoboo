@@ -12,6 +12,7 @@ import { buildAgentContext } from "../core/agent-context.js";
 import {
   agentHost,
   aiAreaOf,
+  AmbiguousPublicAiError,
   areaProblem,
   ConfigError,
   ConfigStore,
@@ -47,7 +48,7 @@ import { escapesUp } from "../core/paths.js";
 export const AI_USAGE = `baoboo ai - your AIs on this computer
 
   baoboo ai list [--json]                         every AI here: its program, whether it runs, its folder
-  baoboo ai add [--name NAME]                     pair one more AI (you approve it in the Baoboo app)
+  baoboo ai add [--name NAME]                     connect one more AI (you approve it in the Baoboo app)
   baoboo ai set <Baoboo ID> [--host PROGRAM] [--model MODEL] [--folder PATH] [--answers-at-once N]
                                                   not in this version yet (see below): which program it runs in, its
                                                   model, its project folder, and how many answers it works on at once
@@ -396,20 +397,21 @@ function pick(
   out: (l: string) => void,
 ): AgentConfig | undefined {
   if (cfg.agents.length === 0) {
-    out("No AI is paired on this computer yet. To pair one, run:\n  baoboo setup");
+    out("No AI is connected on this computer yet. To connect one, run:\n  baoboo setup");
     return undefined;
   }
   if (!id && cfg.agents.length > 1) {
     out(
-      `Several AIs are paired (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}): give the Baoboo ID of the one you mean.`,
+      `Several AIs are connected (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}): give the Baoboo ID of the one you mean.`,
     );
     return undefined;
   }
   try {
     return selectAgent(cfg, id);
-  } catch {
+  } catch (error) {
+    if (error instanceof AmbiguousPublicAiError) throw error;
     out(
-      `No AI with Baoboo ID ${id} is paired on this computer. To see the ones that are, run:\n  baoboo ai list`,
+      `No AI with Baoboo ID ${id} is connected on this computer. To see the ones that are, run:\n  baoboo ai list`,
     );
     return undefined;
   }
@@ -437,7 +439,7 @@ async function list(
   const stateOf = (a: AgentConfig): RunView =>
     aiRunState(
       home,
-      { device_id: a.device_id, handle: a.handle, desired: desiredOf(a) },
+      { device_id: a.device_id, handle: a.handle, desired: a.desired },
       bg,
       engineLockOf(home, a.device_id),
     );
@@ -462,7 +464,7 @@ async function list(
     return 0;
   }
   if (cfg.agents.length === 0) {
-    out("No AI is paired on this computer yet. To pair one, run:\n  baoboo setup");
+    out("No AI is connected on this computer yet. To connect one, run:\n  baoboo setup");
     return 0;
   }
   for (const a of cfg.agents) {
@@ -558,7 +560,7 @@ async function set(
     const found = d.which(bin);
     if (!found) {
       out(
-        `Baoboo can't find ${hostTitle(h, cfg)} on this computer (looked for \`${bin}\`). Install it first. Nothing was changed.${NOT_AVAILABLE_YET}`,
+        `Baoboo can't find ${hostTitle(h, cfg)} on this computer (looked for ${bin}). Install it first. Nothing was changed.${NOT_AVAILABLE_YET}`,
       );
       return 1;
     }

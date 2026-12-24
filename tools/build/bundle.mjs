@@ -29,6 +29,7 @@ const common = {
     "@baoboo/protocol/ask/status": path.join(root, "packages/protocol/src/ask/status.ts"),
     "@baoboo/protocol/client-kind": path.join(root, "packages/protocol/src/client-kind.ts"),
     "@baoboo/protocol/grants": path.join(root, "packages/protocol/src/grants.ts"),
+    "@baoboo/protocol/onecmd-owner": path.join(root, "packages/protocol/src/onecmd-http.ts"),
     "@baoboo/protocol/text": path.join(root, "packages/protocol/src/text.ts"),
     "@baoboo/protocol/markdown": path.join(root, "packages/protocol/src/markdown.ts"),
     "@baoboo/protocol/mention-names": path.join(root, "packages/protocol/src/mention-names.ts"),

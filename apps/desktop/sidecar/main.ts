@@ -27,6 +27,7 @@ import {
   spawnBackgroundFrom,
   stopBackgroundService,
 } from "./background.js";
+import { logoutCommand } from "../../daemon/src/commands/logout.js";
 import { pairCommand, PAIR_UNDO_FAILED } from "../../daemon/src/commands/pair.js";
 import { formatBaobooId, MeResponseSchema } from "@baoboo/protocol";
 import { ApiClient } from "../../daemon/src/api/client.js";
@@ -140,6 +141,18 @@ function realDeps(home: string): ControlDeps {
       cfg.removeAgent(r.deviceId);
       fs.rmSync(dir, { recursive: true, force: true });
       if (!told) throw new Error(PAIR_UNDO_FAILED);
+    }),
+    setAway: gated((ids, away) => void cfg.setAway(ids, away)),
+    removeAgent: gated(async (a) => {
+      let clean = true;
+      await logoutCommand({
+        home,
+        agent: a.handle,
+        out: (l) => log(l),
+        problems: () => void (clean = false),
+        waitMs: 20_000,
+      });
+      return { clean };
     }),
     readPaused: () => fs.existsSync(pausedFile),
     writePaused: (p) => {

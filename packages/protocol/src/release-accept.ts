@@ -164,7 +164,9 @@ export function packageProblems(
   const actual = crypto.createHash("sha256").update(pkg.bytes).digest("hex");
   const listed = installerChecksumField(pkg.sha256File);
   if (pkg.sha256File && pkg.sha256File.byteLength > RELEASE_LIMITS.noteBytes)
-    why.push(`dl/${name}.sha256 is larger than 64 KiB (a release-gate safety limit; the shell installer does not enforce it)`);
+    why.push(
+      `dl/${name}.sha256 is larger than 64 KiB (a release-gate safety limit; the shell installer does not enforce it)`,
+    );
   else if (listed === null)
     why.push(`dl/${name}.sha256 is missing (the installer would refuse it)`);
   else if (listed !== actual)

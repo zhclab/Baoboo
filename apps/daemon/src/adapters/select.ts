@@ -34,7 +34,7 @@ export function adapterProblem(
   const broken = loadUserAdapters(cfg).problems.find((p) => p.startsWith(`adapter "${name}":`));
   if (broken)
     return `${id} is set to run in "${name}", whose settings in Baoboo's config.yaml can't be used (${broken.slice(`adapter "${name}": `.length)}). Fix this AI's adapter settings in Baoboo's config.yaml.`;
-  return `${id} is set to run in "${name}", which Baoboo does not know on this computer. See \`baoboo adapters list\` for the names it knows, then correct the app name in Baoboo's config.yaml.`;
+  return `${id} is set to run in "${name}", which Baoboo does not know on this computer. Correct the app name in Baoboo's config.yaml. To see the names it knows, run:\n  baoboo adapters list`;
 }
 
 export function adapterSettings(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,6 +42,7 @@ describe("the control socket of a deep data folder", () => {
     expect(Buffer.byteLength(path.join(home, "runner.sock"))).toBeGreaterThan(107);
     const r = await startSupervisor({
       home,
+      env: fixtureApiEnv(home),
       version: "1",
       startedBy: "run",
       out: () => undefined,

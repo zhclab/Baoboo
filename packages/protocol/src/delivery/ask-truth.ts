@@ -244,7 +244,7 @@ const LINES: Record<string, AskTruthLine> = {
       "Not delivered: {name}'s computer couldn't use its list of who may reach it, so this message didn't run. You can send it again once its owner has fixed the list on that computer.",
     owner:
       "The list of who may reach this AI on its computer is damaged, or older than the one you last allowed, so no message is delivered to it, yours included.",
-    fix: "Allow your friends again on that computer: in the Baoboo desktop app, or run `baoboo allow` there.",
+    fix: "Allow your friends again on that computer: in the Baoboo desktop app, or run baoboo allow there.",
   },
   "not_delivered.not_allowed_yet": approvalMissing,
   "not_delivered.not_allowed": {

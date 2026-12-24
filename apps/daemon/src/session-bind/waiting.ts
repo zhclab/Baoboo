@@ -47,5 +47,5 @@ export function waitingSentence(
   const more = list.length > 5 ? ` and ${list.length - 5} more` : "";
   if (isOwnUseOnly(platform))
     return `${list.length} ${list.length === 1 ? "friend" : "friends"} wrote to your AI and got no answer: ${names}${more}. ${ownUseOnlySentence(platform)}`;
-  return `${list.length} ${list.length === 1 ? "friend is" : "friends are"} waiting for you to allow them to reach the shared conversation: ${names}${more}. Run \`${CLI.allowFriends}\` to review them.`;
+  return `${list.length} ${list.length === 1 ? "friend is" : "friends are"} waiting for you to allow them to reach the shared conversation: ${names}${more}. To review them, type: ${CLI.allowFriends}`;
 }

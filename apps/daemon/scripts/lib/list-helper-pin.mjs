@@ -27,7 +27,7 @@ export function readListHelperPin(dir) {
   const lines = (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
   const pins = new Map();
   for (const entry of lines) {
-    const m = /^([0-9a-f]{64})  (\S+)$/.exec(entry);
+    const m = /^([0-9a-f]{64}) {2}(\S+)$/.exec(entry);
     if (!m || !PINNED.includes(m[2]) || pins.has(m[2]))
       throw new Error(`Invalid list helper pin manifest: ${manifest}`);
     pins.set(m[2], m[1]);

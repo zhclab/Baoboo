@@ -8,6 +8,8 @@
     "allow-daemon-list-agents",
     "allow-daemon-replace-older",
     "allow-daemon-ack-update",
+    "allow-daemon-stop-others",
+    "allow-daemon-remove-ended",
     "allow-daemon-start-pairing",
     "allow-daemon-pause",
     "allow-daemon-resume",

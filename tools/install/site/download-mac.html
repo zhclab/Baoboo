@@ -23,18 +23,9 @@
   <section data-choice="command">
     <h3>Install from Terminal <span data-recommended>(recommended)</span></h3>
     <p>
-      Open Terminal (in Applications &gt; Utilities). Paste this line and press Return; it only
-      downloads the installer, it does not run it:
+      Copy the verified Terminal command after signing in at heybaoboo.com and opening Add your AI.
+      It checks the downloaded bootstrap before running it.
     </p>
-    <pre><code>curl --proto '=https' --proto-redir '=https' -fsSL https://heybaoboo.com/mac/install-macos.sh -o install-macos.sh</code></pre>
-    <p data-script hidden>
-      To check the installer before you run it, run <code>shasum -a 256 install-macos.sh</code>. It
-      should print <code data-script-sha256></code>, the installer of Baoboo
-      <span data-version></span>. If it prints something else, you did not get the installer this
-      page names; do not run it.
-    </p>
-    <p>Then run it:</p>
-    <pre><code>sh install-macos.sh</code></pre>
     <p>
       This installs the Baoboo app and tries to add the baoboo command. You do not need Node.js: the
       command uses the copy inside the app. Before it installs anything, it checks it against
@@ -42,9 +33,8 @@
       no administrator password. If an app from another install can't be replaced, the installer
       says so and tells you what to do.
     </p>
-    <p>To update Baoboo later, run the same download and install commands.</p>
-    <p>To remove what it added, run:</p>
-    <pre><code>sh install-macos.sh --uninstall</code></pre>
+    <p>To update Baoboo later, use the verified install command again.</p>
+    <p>For removal, follow the instructions shown at the end of the verified installation.</p>
     <p>On macOS 26.4, the copy we tested opened without a warning.</p>
   </section>
   <script type="module" src="download-choice.mjs"></script>

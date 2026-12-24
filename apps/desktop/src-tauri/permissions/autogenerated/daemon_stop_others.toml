@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-stop-others"
+description = "Enables the daemon_stop_others command without any pre-configured scope."
+commands.allow = ["daemon_stop_others"]
+
+[[permission]]
+identifier = "deny-daemon-stop-others"
+description = "Denies the daemon_stop_others command without any pre-configured scope."
+commands.deny = ["daemon_stop_others"]

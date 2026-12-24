@@ -198,12 +198,12 @@ const globRe = (g: string): string =>
 
 export const SECRET_FILE_RE = new RegExp(
   `(^|/)(?:${[...SECRET_FILE_GLOBS, ...SECRET_FILE_PATHS].map(globRe).join("|")})$`,
-  "i",
+  "is",
 );
 
 export const ASK_SECRET_PATH_RE = new RegExp(
   `(^|/)(?:${[...SECRET_FILE_GLOBS, ...SECRET_FILE_PATHS, ...ASK_SECRET_FOLDER_PATHS].map(globRe).join("|")})$`,
-  "i",
+  "is",
 );
 
 export const SECRET_FOLDER_PATHS: readonly string[] = [
@@ -214,13 +214,13 @@ export const SECRET_FOLDER_PATHS: readonly string[] = [
   .map((p) => p.slice(0, -3));
 export const ASK_SECRET_FOLDER_RE = new RegExp(
   `(^|/)(?:${SECRET_FOLDER_PATHS.map(globRe).join("|")})/.+$`,
-  "i",
+  "is",
 );
 export const SECRET_FOLDER_DIR_RE = new RegExp(
   `(^|/)(?:${SECRET_FILE_PATHS.filter((p) => p.endsWith("/**"))
     .map((p) => globRe(p.slice(0, -3)))
     .join("|")})$`,
-  "i",
+  "is",
 );
 
 export const SECRET_FILE_READ_DENIES: readonly string[] = [

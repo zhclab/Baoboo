@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { WORK_FOLDERS_STAY, deleteDataCommand } from "./app-entry.js";
 import { CONNECT_SAME_AI } from "../core/reconnect.js";
 import fs from "node:fs";
 import path from "node:path";
 import { formatBaobooId } from "@baoboo/protocol";
-import type { AgentConfig } from "../core/config.js";
+import { desiredOf, type AgentConfig } from "../core/config.js";
 import { holderLabel, readLock, type LockInfo } from "../core/lock.js";
 import { connectRunner, readNoSocket } from "../core/runner-sock.js";
 import {
@@ -128,7 +129,7 @@ export function describeAi(a: AiStatus | AiStateFile, now = Date.now(), live = t
     case "failed":
       l =
         a.reason === "account_deleted"
-          ? "stopped: the Baoboo account that owned this AI was deleted. To remove its saved chats from this computer, run:\n  baoboo uninstall --delete-keys"
+          ? `stopped: the Baoboo account that owned this AI was deleted. ${WORK_FOLDERS_STAY} To remove its saved chats from this computer, run:\n  ${deleteDataCommand()}`
           : a.reason === "ended"
             ? `disconnected for good: it was removed from your account, or this computer was removed from it. If the AI is still in My AIs, ${CONNECT_SAME_AI}\nIf it is gone, take it off this computer too: run this with its Baoboo ID at the end:\n  baoboo ai remove`
             : a.reason === "client_too_old"
@@ -283,23 +284,29 @@ function failedFix(
   return retrying ? undefined : start;
 }
 
+export const AWAY_WORDS =
+  "stopped here while its owner was signed out; it runs again when they sign in to the Baoboo app on this computer";
+
 export function aiRunState(
   home: string,
-  agent: Pick<AgentConfig, "device_id" | "handle"> & { desired?: "running" | "stopped" },
+  agent: Pick<AgentConfig, "device_id" | "handle"> & { desired?: AgentConfig["desired"] },
   bg: Background,
   lock: LockInfo | undefined,
   now = Date.now(),
   o: { serviceInstalled?: boolean } = {},
 ): RunView {
+  const stoppedHere = desiredOf(agent) === "stopped";
   const start = startFix(o.serviceInstalled);
   const remove = `baoboo ai remove ${agent.handle}`;
   const stoppedByYou = (): RunView =>
-    view(
-      "stopped_by_you",
-      "stopped by you",
-      remove,
-      "to use it here again, remove it, then choose Connect another computer under its Settings in the Baoboo app",
-    );
+    agent.desired === "away"
+      ? view("stopped_by_you", AWAY_WORDS)
+      : view(
+          "stopped_by_you",
+          "stopped by you",
+          remove,
+          "to use it here again, remove it, then choose Connect another computer under its Settings in the Baoboo app",
+        );
   if (bg.kind === "live") {
     const a = bg.status.ais.find((x) => x.device_id === agent.device_id);
     if (a) {
@@ -313,8 +320,7 @@ export function aiRunState(
       if (k) return k;
       if (a.actual === "failed")
         return view("failed", words, failedFix(a.reason, !!a.retry_at, start), "to fix it");
-      if (a.actual === "stopped" && (a.reason === "owner" || agent.desired === "stopped"))
-        return stoppedByYou();
+      if (a.actual === "stopped" && (a.reason === "owner" || stoppedHere)) return stoppedByYou();
       if (a.actual === "removed") return view("removed", words);
       if (lock) return view("running_elsewhere", `running in ${holderLabel(lock.role, lock.pid)}`);
       return view("not_running", words, start, "to start it");
@@ -322,7 +328,7 @@ export function aiRunState(
     if (lock) return view("running_elsewhere", `running in ${holderLabel(lock.role, lock.pid)}`);
     const k = keyView(home, agent.handle, agent.device_id);
     if (k) return k;
-    if (agent.desired === "stopped") return stoppedByYou();
+    if (stoppedHere) return stoppedByYou();
     return view(
       "connecting",
       "not started yet by the background program (it reads new AIs within a few seconds)",
@@ -331,7 +337,7 @@ export function aiRunState(
   if (lock) return view("running_elsewhere", `running in ${holderLabel(lock.role, lock.pid)}`);
   const k = keyView(home, agent.handle, agent.device_id);
   if (k) return k;
-  if (agent.desired === "stopped") return stoppedByYou();
+  if (stoppedHere) return stoppedByYou();
   if (bg.kind === "unreachable" || bg.kind === "other")
     return view(
       "unknown",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,6 +23,7 @@ async function programWithoutSocket() {
   const said: string[] = [];
   const r = await startSupervisor({
     home,
+    env: fixtureApiEnv(home),
     version: "1",
     startedBy: "run",
     out: (l) => said.push(l),

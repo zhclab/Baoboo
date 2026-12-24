@@ -69,7 +69,7 @@ export function readNoSocket(home: string): { pid: number; why: string } | undef
 }
 
 export const noSocketSentence = (pid: number, why: string): string =>
-  `Baoboo is running (process ${pid}), but this command can't reach it (${why}). If it has no Terminal window, find process ${pid} (on a Mac, in Activity Monitor; on Linux, run \`ps -p ${pid} -o args=\`). Check that the command points to Baoboo before stopping it. If it runs in a Terminal window, press Ctrl-C there. If it starts at login, \`baoboo service uninstall\` stops that (turn it back on later with \`baoboo service install\`).`;
+  `Baoboo is running (process ${pid}), but this command can't reach it (${why}). If it has no Terminal window, find process ${pid} in Activity Monitor on a Mac, or on Linux run:\n  ps -p ${pid} -o args=\nCheck that the command points to Baoboo before stopping it. If it runs in a Terminal window, press Ctrl-C there. If it starts at login, this stops that:\n  baoboo service uninstall\nTo turn it back on later, run:\n  baoboo service install`;
 
 const FALLBACK_SOCK = "s";
 

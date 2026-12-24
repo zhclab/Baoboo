@@ -74,7 +74,7 @@ describe("past its bound the names lookup stops asking", () => {
     expect(aborted).toBe(true);
     expect(calls).toBe(1);
     expect(who("0190a1b2-0000-7000-8000-000000000009")).toBe(
-      "Unknown person (internal ID 0190a1b2-0000-7000-8000-000000000009).",
+      "Unknown person (ID 0190a1b2-0000-7000-8000-000000000009).",
     );
   });
 });

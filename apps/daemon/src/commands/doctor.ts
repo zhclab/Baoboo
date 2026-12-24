@@ -17,6 +17,7 @@ import { execFile } from "../core/host-spawn.js";
 import { CLI, formatBaobooId } from "@baoboo/protocol";
 import {
   agentHost,
+  AmbiguousPublicAiError,
   claudeProgram,
   ConfigError,
   ConfigStore,
@@ -65,7 +66,7 @@ import {
   unitPath,
   type ServiceCheck,
 } from "./service.js";
-import { resolveClaudeProgram } from "./claude-bin.js";
+import { backgroundCure, resolveClaudeProgram } from "./claude-bin.js";
 import { describeStatus, readLiveStatus } from "../status/local.js";
 import {
   blockingHostFailure,
@@ -93,6 +94,7 @@ import {
   type Background,
   startFix,
   type RunView,
+  AWAY_WORDS,
 } from "./status-background.js";
 
 export type Level = "ok" | "warn" | "problem";
@@ -170,7 +172,7 @@ export function realDeps(home: string, env: NodeJS.ProcessEnv = process.env): Do
     runState: async (agent) =>
       aiRunState(
         home,
-        { device_id: agent.device_id, handle: agent.handle, desired: desiredOf(agent) },
+        { device_id: agent.device_id, handle: agent.handle, desired: agent.desired },
         await (bg ??= readBackground(home)),
         engineLockOf(home, agent.device_id),
         Date.now(),
@@ -328,7 +330,7 @@ export function checkConfigDir(d: DoctorDeps): { check: Check; config?: Config }
         id: "config",
         level: "ok",
         title: `Settings folder ${d.home} does not exist yet`,
-        detail: "It is created when you pair this computer.",
+        detail: "It is created when you connect this computer.",
       },
       config: store.load(),
     };
@@ -412,7 +414,7 @@ export async function checkPairing(
       {
         id: "pairing",
         level: "problem",
-        title: "This computer is not paired with a Baoboo AI yet",
+        title: "This computer is not connected to a Baoboo AI yet",
         fix: "baoboo setup",
       },
     ];
@@ -426,7 +428,7 @@ export async function checkPairing(
       out.push({
         id: "pairing",
         level: "warn",
-        title: `${name}: paired (not checked: server unreachable)`,
+        title: `${name}: connected (not checked: server unreachable)`,
         detail: "It is checked once the server above can be reached.",
       });
     } else
@@ -435,7 +437,7 @@ export async function checkPairing(
         out.push({
           id: "pairing",
           level: "ok",
-          title: `${name}: paired, and the server accepts this computer`,
+          title: `${name}: connected, and the server accepts this computer`,
         });
       } catch (e) {
         const answer = signInRefusal(name, a.handle, e);
@@ -509,8 +511,8 @@ function signInRefusal(
     check: {
       ...base,
       level: "warn",
-      title: `${name}: could not confirm the pairing`,
-      detail: `Baoboo couldn't confirm the pairing. More: ${sentence(errorMessage(e))}`,
+      title: `${name}: could not confirm the connection`,
+      detail: `Baoboo couldn't confirm the connection. More: ${sentence(errorMessage(e))}`,
       fix: serverSays(e, "unauthenticated")
         ? `${AGAIN_LATER}\nIf it still cannot sign in, ${CONNECT_SAME_AI}`
         : AGAIN_LATER,
@@ -661,25 +663,18 @@ function sharedDirOf(d: DoctorDeps, a: AgentConfig): string | undefined {
 export function serviceHostChecks(d: DoctorDeps, agents: readonly AgentConfig[]): Check[] {
   const look = d.serviceWhich?.();
   if (!look) return [];
-  const wanted = new Set<string>();
-  for (const a of agents) {
-    const h = agentHost(a);
-    if (h === "claude-code" && claudeProgram(a, d.env) === "claude") wanted.add("claude");
-    if (h === "codex") wanted.add("codex");
-  }
-  const out: Check[] = [];
-  for (const bin of wanted) {
-    const here = d.which(bin);
-    if (!here || look(bin)) continue;
-    out.push({
+  const here = d.which("codex");
+  if (!here || !agents.some((a) => agentHost(a) === "codex") || look("codex")) return [];
+  const cure = backgroundCure("codex", here);
+  return [
+    {
       id: "service-path",
       level: "warn",
-      title: `${bin} is found in this window, but not by the background job that starts at login`,
-      detail: `The background job only looks in the folders it saved when it was set up, so your AI cannot use ${bin} (found at ${here}) and stays silent. Set it up again from this window:\n  baoboo service install`,
-      fix: "baoboo service install",
-    });
-  }
-  return out;
+      title: "codex is found in this window, but not by the background job that starts at login",
+      detail: cure.why,
+      fix: cure.fix,
+    },
+  ];
 }
 
 export async function checkHosts(
@@ -698,13 +693,15 @@ export async function checkHosts(
         "Your AI needs it if it runs in Claude Code, and it's needed to share a Claude Code conversation. Install it from https://claude.com/claude-code, then check again:\n  baoboo doctor",
     });
   }
-  if (d.which("claude") && d.serviceFindsClaude?.() === false) {
+  const terminalClaude = d.which("claude");
+  if (terminalClaude && d.serviceFindsClaude?.() === false) {
+    const cure = backgroundCure("claude", terminalClaude);
     out.push({
       id: "claude-service-path",
       level: "warn",
       title: "Baoboo's background program can't find Claude Code",
-      detail:
-        "It looks in the folders from when you set Baoboo up, and Claude Code isn't in them. To fix that, run this once:\n  baoboo setup",
+      detail: cure.why,
+      fix: cure.fix,
     });
   }
   for (const claudeBin of found) {
@@ -984,7 +981,14 @@ export async function checkAis(d: DoctorDeps, config: Config): Promise<Check[]> 
   for (const a of config.agents) {
     const name = formatBaobooId(a.handle);
     const host = agentHost(a);
-    if (desiredOf(a) === "stopped")
+    if (a.desired === "away")
+      out.push({
+        id: "ai-desired",
+        level: "ok",
+        title: `${name}: ${AWAY_WORDS}`,
+        detail: "It does not answer from this computer until then.",
+      });
+    else if (desiredOf(a) === "stopped")
       out.push({
         id: "ai-desired",
         level: "ok",
@@ -1055,14 +1059,15 @@ export async function runChecks(d: DoctorDeps, o: { ai?: string } = {}): Promise
     let one: AgentConfig | undefined;
     try {
       one = cfg.config.agents.length > 0 ? selectAgent(cfg.config, o.ai) : undefined;
-    } catch {
+    } catch (error) {
+      if (error instanceof AmbiguousPublicAiError) throw error;
       one = undefined;
     }
     if (!one) {
       checks.push({
         id: "ai",
         level: "problem",
-        title: `No AI with Baoboo ID ${o.ai} is paired on this computer`,
+        title: `No AI with Baoboo ID ${o.ai} is connected on this computer`,
         fix: "baoboo ai list",
       });
       return checks;

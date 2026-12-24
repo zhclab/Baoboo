@@ -1,144 +1,168 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
 import fs from "node:fs";
-import http from "node:http";
-import net from "node:net";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { transfer, TransferError } from "../src/mcp/transfer.js";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { downloadNamespaceHooks } from "../src/core/download-namespace.js";
+import { PathRefused, writeVerifiedFile } from "../src/core/path-identity.js";
+import { onlyOn } from "./platform-skip.js";
 
-const DATA = Buffer.from("a friend's file (pub6 fix 7) ".repeat(64));
-const errno = (code: string) => Object.assign(new Error(code), { code });
-const servers: { close(): void }[] = [];
-const escaped: unknown[] = [];
-const onEscape = (e: unknown) => escaped.push(e);
-process.on("uncaughtException", onEscape);
-afterEach(() => {
-  vi.restoreAllMocks();
-  for (const s of servers.splice(0)) s.close();
-  escaped.splice(0);
-});
+const A = "1234 5678";
+const DATA = Buffer.from("DOWNLOAD-BYTES");
 
-async function serve(handler: http.RequestListener): Promise<string> {
-  const srv = http.createServer(handler);
-  servers.push({ close: () => (srv.closeAllConnections(), srv.close()) });
-  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
-  return `http://127.0.0.1:${(srv.address() as { port: number }).port}/obj`;
-}
-function trackTemp(): string[] {
-  const made: string[] = [];
-  const real = fs.mkdtempSync;
-  vi.spyOn(fs, "mkdtempSync").mockImplementation(((p: string, o?: unknown) => {
-    const d = (real as (a: string, b?: unknown) => string)(p, o);
-    made.push(d);
-    return d;
-  }) as typeof fs.mkdtempSync);
-  return made;
-}
-const truncateFails = (code: string) =>
-  vi.spyOn(fs, "ftruncateSync").mockImplementation(() => {
-    throw errno(code);
+describe("download ownership", () => {
+  let base: string;
+  let proj: string;
+  let dest: string;
+  let access: Parameters<typeof writeVerifiedFile>[0];
+  beforeEach(() => {
+    base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "b91p3-")));
+    proj = path.join(base, "proj");
+    fs.mkdirSync(path.join(base, "ws", A), { recursive: true });
+    fs.mkdirSync(proj);
+    dest = path.join(proj, "new.txt");
+    access = { workspacesDir: path.join(base, "ws"), handle: A, soleAi: false, fileRoots: [proj] };
   });
-const get = (url: string) =>
-  transfer({ url, method: "GET" }, { toDisk: true, whole: true, attempts: 1, stallMs: 1500 }).catch(
-    (e: unknown) => e,
+  afterEach(() => {
+    for (const k of Object.keys(downloadNamespaceHooks))
+      delete (downloadNamespaceHooks as Record<string, unknown>)[k];
+    vi.restoreAllMocks();
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+  const save = () => writeVerifiedFile(access, dest, DATA, { exclusive: true });
+  const names = () => fs.readdirSync(proj).sort();
+  const eio = () => Object.assign(new Error("EIO"), { code: "EIO" });
+
+  it.skipIf(onlyOn(["linux"], "a move timed by the Linux rename hook"))(
+    "a different file moved to the final name after publication is left alone",
+    () => {
+      downloadNamespaceHooks.afterLink = () => {
+        fs.renameSync(dest, path.join(proj, "mine-moved"));
+        fs.writeFileSync(dest, "SOMEONE-ELSE");
+      };
+      expect(save).toThrow(/left untouched/);
+      expect(fs.readFileSync(dest, "utf8")).toBe("SOMEONE-ELSE");
+    },
   );
-const settled = () => new Promise((r) => setTimeout(r, 50));
 
-describe("FIX 7: a disk failure inside the HTTP callbacks fails the download, never the process", () => {
-  it("the first normal 200: emptying the spool fails (disk full); the download says so and the spool is gone", async () => {
-    const made = trackTemp();
-    const t = truncateFails("ENOSPC");
-    const url = await serve((_q, res) =>
-      res.writeHead(200, { "content-length": DATA.length }).end(DATA),
+  it("the publication code never removes an entry by name it did not prove", () => {
+    const src = fs.readFileSync(
+      path.join(import.meta.dirname, "../src/core/download-namespace.ts"),
+      "utf8",
     );
-    const e = await get(url);
-    await settled();
-    expect(t).toHaveBeenCalled();
-    expect(escaped).toEqual([]);
-    expect(e).toBeInstanceOf(TransferError);
-    expect((e as Error).message).toMatch(/out of disk space/);
-    expect((e as TransferError).retryable).toBe(false);
-    expect(made).toHaveLength(1);
-    expect(fs.existsSync(made[0]!)).toBe(false);
+    expect(src).not.toMatch(/unlink\(\$target\)/);
+    expect(src).not.toMatch(/unlinkSync\(target\)/);
   });
 
-  it("a restart (an answer in a form that cannot be checked): the spool cannot be emptied (read-only); the true reason, spool gone", async () => {
-    const made = trackTemp();
-    truncateFails("EROFS");
-    const url = await serve((_q, res) =>
-      res.writeHead(200, { "content-length": DATA.length, "content-encoding": "gzip" }).end(DATA),
-    );
-    const e = await get(url);
-    await settled();
-    expect(escaped).toEqual([]);
-    expect(e).toBeInstanceOf(TransferError);
-    expect((e as Error).message).toMatch(/read-only/);
-    expect(fs.existsSync(made[0]!)).toBe(false);
+  it("a reopened private file that is another inode is never truncated, even when clean-up fails", () => {
+    downloadNamespaceHooks.afterCreate = (n) => {
+      const t = path.join(n.dir, n.temp);
+      fs.renameSync(t, path.join(proj, "original-moved"));
+      fs.writeFileSync(t, "PRECIOUS-OTHER-FILE", { mode: 0o600 });
+    };
+    downloadNamespaceHooks.beforeClean = () => {
+      throw eio();
+    };
+    expect(save).toThrow(PathRefused);
+    const decoy = names().find((n) => n.startsWith(".baoboo-download-"))!;
+    expect(fs.readFileSync(path.join(proj, decoy), "utf8")).toBe("PRECIOUS-OTHER-FILE");
+    expect(fs.existsSync(dest)).toBe(false);
   });
 
-  it("an answer that breaks HTTP: the reset fails with an I/O error; the download fails as a disk failure, spool gone", async () => {
-    const made = trackTemp();
-    const srv = net.createServer((s) => {
-      s.once("data", () =>
-        s.end(`HTTP/1.1 200 OK\r\ncontent-length: 4\r\n\r\nabcdefgh-more-than-declared`),
-      );
+  it.each(["close"])("a %s error after the file is published does not fail the save", () => {
+    let synced: number | undefined;
+    const fsync = fs.fsyncSync;
+    vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+      synced = fd;
+      fsync(fd);
     });
-    servers.push({ close: () => srv.close() });
-    await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
-    const url = `http://127.0.0.1:${(srv.address() as net.AddressInfo).port}/obj`;
-    const real = fs.ftruncateSync;
-    let n = 0;
-    vi.spyOn(fs, "ftruncateSync").mockImplementation(((fd: number, len?: number) => {
-      if (++n === 1) return real(fd, len);
-      throw errno("EIO");
-    }) as typeof fs.ftruncateSync);
-    const e = await get(url);
-    await settled();
-    expect(escaped).toEqual([]);
-    expect(e).toBeInstanceOf(TransferError);
-    expect(n).toBe(2);
-    expect((e as Error).message).toMatch(/could not keep the file while it arrived/);
-    expect(fs.existsSync(made[0]!)).toBe(false);
-  });
-
-  it("the spool's final close fails: the download fails as a disk failure, not with a raw error, and the spool is gone", async () => {
-    const made = trackTemp();
-    const realClose = fs.closeSync;
-    let once = false;
-    vi.spyOn(fs, "closeSync").mockImplementation(((fd: number) => {
-      realClose(fd);
-      if (!once) {
-        once = true;
-        throw errno("EDQUOT");
-      }
-    }) as typeof fs.closeSync);
-    const url = await serve((_q, res) =>
-      res.writeHead(200, { "content-length": DATA.length }).end(DATA),
-    );
-    const e = await get(url);
-    expect(e).toBeInstanceOf(TransferError);
-    expect((e as Error).message).toMatch(/out of disk space/);
-    expect(fs.existsSync(made[0]!)).toBe(false);
-  });
-
-  it("cleanup that fails never replaces the failure it follows, and a returned spool's discard never throws", async () => {
-    const made = trackTemp();
-    truncateFails("ENOSPC");
-    const realRm = fs.rmSync;
-    vi.spyOn(fs, "rmSync").mockImplementation(() => {
-      throw errno("EBUSY");
+    const close = fs.closeSync;
+    vi.spyOn(fs, "closeSync").mockImplementation((fd) => {
+      close(fd);
+      if (fd === synced) throw eio();
     });
-    const url = await serve((_q, res) =>
-      res.writeHead(200, { "content-length": DATA.length }).end(DATA),
-    );
-    const e = await get(url);
-    expect(e).toBeInstanceOf(TransferError);
-    expect((e as Error).message).toMatch(/out of disk space/);
-    vi.mocked(fs.ftruncateSync).mockRestore();
-    const r = await transfer({ url, method: "GET" }, { toDisk: true, whole: true, attempts: 1 });
-    expect(r.spool).toBeDefined();
-    expect(() => r.spool!.discard()).not.toThrow();
-    vi.mocked(fs.rmSync).mockRestore();
-    for (const d of made) realRm(d, { recursive: true, force: true });
+    expect(save().size).toBe(DATA.length);
+    expect(fs.readFileSync(dest)).toEqual(DATA);
+  });
+
+  it.skipIf(onlyOn(["darwin"], "the macOS quarantine helper"))(
+    "a helper that fails to run is not called missing",
+    () => {
+      downloadNamespaceHooks.spawnError = "EAGAIN";
+      expect(save).toThrow(/could not run a system tool/);
+      downloadNamespaceHooks.spawnError = "ENOENT";
+      expect(save).toThrow(/is missing/);
+    },
+  );
+
+  describe("a folder without hard links", () => {
+    beforeEach(() => {
+      downloadNamespaceHooks.failPublish = "ENOLINK";
+    });
+    const failNthFsync = (n: number) => {
+      const real = fs.fsyncSync;
+      let calls = 0;
+      vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+        real(fd);
+        if (++calls === n) throw eio();
+      });
+    };
+    const afterNthFsync = (n: number, then: () => void) => {
+      const real = fs.fsyncSync;
+      let calls = 0;
+      vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+        real(fd);
+        if (++calls === n) then();
+      });
+    };
+
+    it("a failure while the fallback itself copies leaves nothing behind", () => {
+      failNthFsync(2);
+      expect(save).toThrow();
+      expect(names()).toEqual([]);
+    });
+
+    it("a different file at the final name is never reported as saved nor removed", () => {
+      afterNthFsync(2, () => {
+        fs.renameSync(dest, path.join(proj, "moved"));
+        fs.writeFileSync(dest, "SOMEONE-ELSE");
+      });
+      expect(save).toThrow(PathRefused);
+      expect(fs.readFileSync(dest, "utf8")).toBe("SOMEONE-ELSE");
+    });
+
+    it("a missing final name is never reported as saved", () => {
+      afterNthFsync(2, () => fs.unlinkSync(dest));
+      expect(save).toThrow(PathRefused);
+      expect(fs.existsSync(dest)).toBe(false);
+    });
+
+    it("an unfinished file that cannot be removed is emptied and the failure says so", () => {
+      failNthFsync(2);
+      const unlink = fs.unlinkSync;
+      vi.spyOn(fs, "unlinkSync").mockImplementation((p) => {
+        if (String(p).endsWith("/new.txt")) return;
+        unlink(p);
+      });
+      expect(save).toThrow(/could not remove the unfinished file/);
+      expect(fs.statSync(dest).size).toBe(0);
+    });
+
+    it("a close error after the fallback saved does not fail the save", () => {
+      let synced: number | undefined;
+      const fsync = fs.fsyncSync;
+      vi.spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+        synced = fd;
+        fsync(fd);
+      });
+      const close = fs.closeSync;
+      vi.spyOn(fs, "closeSync").mockImplementation((fd) => {
+        close(fd);
+        if (fd === synced) throw eio();
+      });
+      expect(save().size).toBe(DATA.length);
+      expect(fs.readFileSync(dest)).toEqual(DATA);
+    });
   });
 });

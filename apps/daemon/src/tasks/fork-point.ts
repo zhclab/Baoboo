@@ -11,7 +11,7 @@ import type { Presence } from "../session-bind/presence.js";
 
 export type ForkPointTable = Readonly<Record<"claude-code" | "codex", readonly string[]>>;
 export const FORK_POINT_MEASURED: ForkPointTable = {
-  "claude-code": ["2.1.325", "2.1.330"],
+  "claude-code": ["2.1.325", "2.1.330", "2.1.354", "2.1.357", "2.1.358"],
   codex: [],
 };
 export const CODEX_FORK_POINT_STANDIN: readonly string[] = ["0.167.1"];

@@ -91,13 +91,14 @@ async function run(input: {
         platform: mode === "linux" ? "linux" : "darwin",
       },
     });
+    const effective = mode === "linux" ? "service" : mode;
     const closing =
       ready.code === 0
         ? undefined
         : readinessGuidance(
-            readinessDecision(ready, mode, {
+            readinessDecision(ready, effective, {
               expected: versionInfo().version,
-              attempt: mode === "service" ? (service === 0 ? "yes" : "failed") : "no",
+              attempt: effective === "service" ? (service === 0 ? "yes" : "failed") : "no",
             }),
           );
     return { lines, order, rc, closing };

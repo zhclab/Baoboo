@@ -86,6 +86,8 @@ describe("no desktop command grants or widens access by itself", () => {
         "daemon_list_agents",
         "daemon_replace_older",
         "daemon_ack_update",
+        "daemon_stop_others",
+        "daemon_remove_ended",
         "daemon_pause",
         "daemon_resume",
         "daemon_start_pairing",
@@ -121,6 +123,8 @@ describe("no desktop command grants or widens access by itself", () => {
         "stop_background",
         "replace_older",
         "ack_update",
+        "stop_others",
+        "remove_ended",
       ]),
     );
     for (const c of commands) {

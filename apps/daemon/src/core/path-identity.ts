@@ -991,7 +991,8 @@ export function plainWriteError(e: unknown, target: string): unknown {
   const code = (e as NodeJS.ErrnoException | undefined)?.code;
   if (code === "ENOSPC" || code === "EDQUOT") return new DiskFull(code);
   if (code === "EROFS") return new ReadOnlyDisk(target);
-  if (code === "EACCES" || code === "EPERM") return new PathRefused(`it cannot be written: ${target}`);
+  if (code === "EACCES" || code === "EPERM")
+    return new PathRefused(`it cannot be written: ${target}`);
   return e;
 }
 
@@ -1261,7 +1262,8 @@ function writeNewFile(
   let fd: number | undefined;
   let committed = false;
   try {
-    if (record) record.intend({ target, staging: path.join(held.dir, temp), ...intendedBytes(data) });
+    if (record)
+      record.intend({ target, staging: path.join(held.dir, temp), ...intendedBytes(data) });
     const staged = withSameDownloadChain(held, (current) => {
       decide(a, { path: target, chain: current.steps, missing: [name] });
       if (current.holds()) return createDownloadTemp(names);

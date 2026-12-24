@@ -53,7 +53,9 @@ import { helperLineAccepted } from "../src/session-bind/helper-protocol.js";
 import { expectEvery } from "./every.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const HELPER = path.resolve(here, "../native/approve-helper/prebuilt", APPROVE_HELPER_NAME);
+const HELPER = callableHelper(
+  path.resolve(here, "../native/approve-helper/prebuilt", APPROVE_HELPER_NAME),
+);
 const canRunHelper = !onlyOn(["darwin"], "the committed macOS approval helper's team window");
 
 const cleanups: Array<() => void> = [];
@@ -477,6 +479,7 @@ import { ACCESS_NEEDS_SCREEN } from "../src/commands/access.js";
 import { AI_SESSION_REFUSAL } from "../src/core/agent-host.js";
 import { grantStoreFor } from "../src/session-bind/grants-store.js";
 import type { AgentContext } from "../src/core/agent-context.js";
+import { callableHelper } from "./callable-helper.js";
 import { onlyOn } from "./platform-skip.js";
 
 const APPROVAL_QUEUE = "baoboo-approval-window.q";

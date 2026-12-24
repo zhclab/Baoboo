@@ -6,7 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 import { ActorRefSchema, MemberSchema } from "@baoboo/protocol";
 import { ApiError } from "../../../api/errors.js";
-import { ConfigStore, selectAgent, workspacesDir } from "../../config.js";
+import { AmbiguousPublicAiError, ConfigStore, selectAgent, workspacesDir } from "../../config.js";
 import { acquireLock, holderLabel, readLock } from "../../lock.js";
 import { crashPoint } from "../data-version.js";
 import { readJournal, writeJournal } from "../journal.js";
@@ -970,9 +970,10 @@ export function assignFolder(o: {
     let agent;
     try {
       agent = selectAgent(cfg, o.ai);
-    } catch {
+    } catch (error) {
+      if (error instanceof AmbiguousPublicAiError) throw error;
       return fail(
-        `No AI with the Baoboo ID ${o.ai} is paired on this computer. To see the ones that are, run:\n  baoboo ai list`,
+        `No AI with the Baoboo ID ${o.ai} is connected on this computer. To see the ones that are, run:\n  baoboo ai list`,
       );
     }
     const q = quarantineDir(o.home);

@@ -56,28 +56,36 @@ pub struct DeviceKey {
     pair: Ed25519KeyPair,
 }
 
+const OWNER_SEP: char = '.';
+
+fn parse(entry: &str) -> Option<(&str, DeviceKey)> {
+    let (owner, b64) = entry.trim().split_once(OWNER_SEP)?;
+    let pair = Ed25519KeyPair::from_pkcs8(&URL_SAFE_NO_PAD.decode(b64).ok()?).ok()?;
+    Some((owner, DeviceKey { pair }))
+}
+
 impl DeviceKey {
-    pub fn load_or_create(store: &dyn SecretStore) -> Result<Self, OwnerKeyError> {
-        if let Some(b64) = store.get()? {
-            let pkcs8 = URL_SAFE_NO_PAD
-                .decode(b64.trim())
-                .map_err(|_| OwnerKeyError::Store("unreadable key".into()))?;
-            let pair = Ed25519KeyPair::from_pkcs8(&pkcs8)
-                .map_err(|_| OwnerKeyError::Store("unreadable key".into()))?;
-            return Ok(Self { pair });
+    pub fn stored(store: &dyn SecretStore, owner_id: &str) -> Result<Option<Self>, OwnerKeyError> {
+        let owner = id(owner_id, "owner id")?;
+        Ok(store
+            .get()?
+            .as_deref()
+            .and_then(parse)
+            .and_then(|(o, key)| (o == owner).then_some(key)))
+    }
+
+    pub fn load_or_create(store: &dyn SecretStore, owner_id: &str) -> Result<Self, OwnerKeyError> {
+        if let Some(key) = Self::stored(store, owner_id)? {
+            return Ok(key);
         }
+        let owner = id(owner_id, "owner id")?;
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())
             .map_err(|_| OwnerKeyError::Store("no randomness".into()))?;
-        store.set(&URL_SAFE_NO_PAD.encode(pkcs8.as_ref()))?;
-        let stored = store
-            .get()?
-            .ok_or_else(|| OwnerKeyError::Store("not stored".into()))?;
-        let bytes = URL_SAFE_NO_PAD
-            .decode(stored.trim())
-            .map_err(|_| OwnerKeyError::Store("unreadable key".into()))?;
-        let pair = Ed25519KeyPair::from_pkcs8(&bytes)
-            .map_err(|_| OwnerKeyError::Store("unreadable key".into()))?;
-        Ok(Self { pair })
+        store.set(&format!(
+            "{owner}{OWNER_SEP}{}",
+            URL_SAFE_NO_PAD.encode(pkcs8.as_ref())
+        ))?;
+        Self::stored(store, owner_id)?.ok_or_else(|| OwnerKeyError::Store("not stored".into()))
     }
 
     #[cfg(test)]
@@ -101,12 +109,11 @@ impl DeviceKey {
 }
 
 pub fn retire(store: &dyn SecretStore) -> Result<Option<String>, OwnerKeyError> {
-    if store.get()?.is_none() {
+    let Some(entry) = store.get()? else {
         return Ok(None);
-    }
-    let id = DeviceKey::load_or_create(store)?.key_id();
+    };
     store.clear()?;
-    Ok(Some(id))
+    Ok(parse(&entry).map(|(_, key)| key.key_id()))
 }
 
 pub fn device_code(key_id_hex: &str) -> String {
@@ -383,6 +390,9 @@ mod tests {
 
     const SEED_PKCS8_B64: &str = "MC4CAQAwBQYDK2VwBCIEIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f";
 
+    const OWNER_A: &str = "0193a5c2-7b1e-7000-8000-00000000a001";
+    const OWNER_B: &str = "0193a5c2-7b1e-7000-8000-00000000b002";
+
     struct Mem(Mutex<Option<String>>);
     impl SecretStore for Mem {
         fn get(&self) -> Result<Option<String>, KeychainError> {
@@ -405,23 +415,52 @@ mod tests {
     #[test]
     fn ownerturn1_one_key_per_install_kept_in_the_store() {
         let s = Mem(Mutex::new(None));
-        let a = DeviceKey::load_or_create(&s).unwrap();
-        let b = DeviceKey::load_or_create(&s).unwrap();
+        let a = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
+        let b = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
         assert_eq!(a.key_id(), b.key_id());
         assert_eq!(a.key_id().len(), 32);
-        assert!(s.get().unwrap().is_some());
+        assert!(crate::keychain::validate_token(&s.get().unwrap().unwrap()).is_ok());
     }
 
     #[test]
     fn retire_drops_the_key_and_the_next_one_is_new() {
         let s = Mem(Mutex::new(None));
         assert_eq!(retire(&s).unwrap(), None);
-        let a = DeviceKey::load_or_create(&s).unwrap();
+        let a = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
         assert_eq!(retire(&s).unwrap(), Some(a.key_id()));
         assert!(s.get().unwrap().is_none());
-        let b = DeviceKey::load_or_create(&s).unwrap();
+        let b = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
         assert_ne!(a.key_id(), b.key_id());
         assert_eq!(retire(&s).unwrap(), Some(b.key_id()));
+    }
+
+    #[test]
+    fn a_key_never_serves_two_accounts_with_no_retire_in_between() {
+        let s = Mem(Mutex::new(None));
+        let a = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
+        let again = DeviceKey::load_or_create(&s, &OWNER_A.to_uppercase()).unwrap();
+        assert_eq!(a.key_id(), again.key_id());
+        let b = DeviceKey::load_or_create(&s, OWNER_B).unwrap();
+        assert_ne!(a.key_id(), b.key_id());
+        let back = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
+        assert_ne!(a.key_id(), back.key_id());
+        assert_ne!(b.key_id(), back.key_id());
+    }
+
+    #[test]
+    fn looking_for_a_key_makes_none_and_an_entry_that_is_not_a_key_is_replaced() {
+        let s = Mem(Mutex::new(None));
+        assert!(DeviceKey::stored(&s, OWNER_A).unwrap().is_none());
+        assert!(s.get().unwrap().is_none());
+        let a = DeviceKey::load_or_create(&s, OWNER_A).unwrap();
+        assert!(DeviceKey::stored(&s, OWNER_B).unwrap().is_none());
+        assert_eq!(DeviceKey::stored(&s, OWNER_A).unwrap().unwrap().key_id(), a.key_id());
+        s.set("not-a-key").unwrap();
+        assert!(DeviceKey::load_or_create(&s, OWNER_A).is_ok());
+        s.set("not-a-key").unwrap();
+        assert_eq!(retire(&s).unwrap(), None);
+        assert!(s.get().unwrap().is_none());
+        assert!(DeviceKey::load_or_create(&s, "not-an-id").is_err());
     }
 
     #[test]

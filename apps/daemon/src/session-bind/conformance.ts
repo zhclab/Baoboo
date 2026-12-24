@@ -194,7 +194,10 @@ const REQUIRED_BY_KIND: Readonly<Record<string, Readonly<Record<string, Check>>>
 };
 
 function isSyntheticAssistant(r: Record<string, unknown>): boolean {
-  return r.type === "assistant" && (r.message as { model?: unknown } | undefined)?.model === "<synthetic>";
+  return (
+    r.type === "assistant" &&
+    (r.message as { model?: unknown } | undefined)?.model === "<synthetic>"
+  );
 }
 
 export function recordNonConformance(r: Record<string, unknown>): string | null {

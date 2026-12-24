@@ -88,10 +88,12 @@ const actions: Record<Outcome["code"], readonly Action[]> = {
   9: Array(8).fill("setup"),
 };
 const heldSentence: Record<Extract<ReadinessObservation, { code: 4 }>["reason"], string> = {
-  holder: "Baoboo's data lock is held, but the background program has not answered.",
+  holder: "Baoboo started but isn't answering. Give it a moment, then check again.",
   draining: "Baoboo answered, but is finishing work before it stops or restarts.",
-  migration: "Baoboo's update has the data lock. The background program has not answered.",
-  restore: "Baoboo's restore has the data lock. The background program has not answered.",
+  migration:
+    "Baoboo is still updating and isn't answering yet. Give it a moment, then check again.",
+  restore:
+    "Baoboo is still restoring your data and isn't answering yet. Give it a moment, then check again.",
   socket_failed: "Baoboo is running but not answering this check.",
   protocol: "Baoboo couldn't verify an answer from its background program.",
   not_allowed: "Baoboo couldn't verify an answer from its background program.",

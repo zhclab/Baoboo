@@ -18,7 +18,7 @@ const tmp = (): string => {
   return d;
 };
 
-describe("servicePath keeps Homebrew's group-writable folders", () => {
+describe("servicePath keeps the person's and root's group-writable folders", () => {
   const modes: Record<string, number> = {
     "/opt/homebrew/bin": 0o40775,
     "/usr/local/bin": 0o40775,
@@ -28,8 +28,10 @@ describe("servicePath keeps Homebrew's group-writable folders", () => {
   };
   const mode = (d: string): number | undefined => modes[d];
   const P = Object.keys(modes).join(":");
-  it("root-owned 0o775 install folders stay; other group-writable and world-writable folders go", () => {
-    expect(servicePath(P, mode, () => 0, 501)).toBe("/opt/homebrew/bin:/usr/local/bin:/usr/bin");
+  it("root-owned 0o775 folders stay; world-writable folders go", () => {
+    expect(servicePath(P, mode, () => 0, 501)).toBe(
+      "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/opt/other",
+    );
   });
   it("a user-owned 0o775 Homebrew folder stays", () => {
     expect(servicePath("/opt/homebrew/bin", mode, () => 501, 501)).toBe("/opt/homebrew/bin");

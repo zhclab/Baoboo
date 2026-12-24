@@ -35,6 +35,7 @@ function setup(
     owner?: string;
     ownerFails?: boolean;
     slowPair?: Promise<void>;
+    firstPair?: Promise<void>;
     serverRefuses?: boolean;
     forgetFails?: string;
     order?: string[];
@@ -65,6 +66,7 @@ function setup(
       pairCalls.push({ token: p.token, expectOwner: p.expectOwner });
       if (o.serverRefuses) throw Object.assign(new Error("other account"), { code: "not_your_ai" });
       p.out("Fingerprint: aa");
+      if (pairCalls.length === 1) await o.firstPair;
       await o.slowPair;
       agents.push({ handle: "new", actor_id: "an", device_id: "dn", driver: "claude-code" });
       return { handle: "new", actorId: "an", deviceId: "dn", fingerprint: "aa" };
@@ -147,6 +149,34 @@ describe("Controller", () => {
     expect(res).toEqual({ id: 3, ok: true, data: { handle: "BB new", fingerprint: "aa" } });
     expect(events.some((e) => e.event === "pair_progress")).toBe(true);
     expect(counts()).toEqual({ runs: 2, stops: 1 });
+  });
+
+  it("a mock owner refusal releases the running attempt before a fresh one starts", async () => {
+    let refuse!: (error: Error) => void;
+    const firstPair = new Promise<void>((_resolve, reject) => (refuse = reject));
+    const { ctl, events, pairCalls } = setup(0, { firstPair });
+    const waiting = ctl.handle({
+      id: 1,
+      cmd: "pair",
+      args: { token: "first", expect_owner: OWNER },
+    });
+    expect(events.some((e) => e.event === "pair_progress")).toBe(true);
+    expect(
+      await ctl.handle({ id: 2, cmd: "pair", args: { token: "next", expect_owner: OWNER } }),
+    ).toMatchObject({ ok: false, error: { code: "busy" } });
+    refuse(Object.assign(new Error("fixture owner declined"), { code: "device_revoked" }));
+    expect(await waiting).toMatchObject({
+      ok: false,
+      error: { code: "failed", message: "fixture owner declined" },
+    });
+    expect(await ctl.handle({ id: 3, cmd: "pair_cancel", args: null })).toMatchObject({
+      ok: true,
+      data: { cancelled: false },
+    });
+    expect(
+      await ctl.handle({ id: 4, cmd: "pair", args: { token: "next", expect_owner: OWNER } }),
+    ).toMatchObject({ ok: true });
+    expect(pairCalls.map(({ token }) => token)).toEqual(["first", "next"]);
   });
 
   describe("a page cannot pair someone else's AI onto this computer", () => {

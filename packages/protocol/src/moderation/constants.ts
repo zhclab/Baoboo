@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
-export const LEGAL_DOCS_VERSION = "2026-12-18a";
-export const LEGAL_DOCS_EFFECTIVE_DATE = "2026-12-18";
-export const LEGAL_DOCS_UPDATED = "2026-12-18";
+export const LEGAL_DOCS_VERSION = "2026-12-22a";
+export const LEGAL_DOCS_EFFECTIVE_DATE = "2026-12-24";
+export const LEGAL_DOCS_UPDATED = LEGAL_DOCS_EFFECTIVE_DATE;
 export const MINIMUM_AGE = 13;
 export const ADULT_AGE = 18;
 export const MINIMUM_AGE_TEXT = `You must be ${MINIMUM_AGE} or older, or the age your country sets for agreeing to online services if it is higher.`;

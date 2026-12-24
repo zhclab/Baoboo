@@ -41,7 +41,7 @@ const pemBody = (file: string): string =>
     .filter((l) => l && !l.startsWith("-----"))
     .join("");
 
-describe("review F-A: a token this process only read is known too", () => {
+describe("a token this process only read is known too", () => {
   it("a bare 64-hex token nobody registered passes the wide scanner (the gap the loader closes)", () => {
     const tok = hex64();
     expect(scanForOthers(`see ${tok} here`).hit).toBe(false);

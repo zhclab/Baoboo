@@ -137,7 +137,7 @@ export class RealtimeClient extends EventEmitter<Events> {
   private unackedCount = 0;
   private filling = false;
   private chain: Promise<void> = Promise.resolve();
-  private reauthing = false;
+  private renewing: WebSocket | undefined;
   private upgradeMessage: string | undefined;
   private upgradeReason: "client_too_old" | "other" | undefined;
   private lastErrorCode: string | undefined;
@@ -337,7 +337,7 @@ export class RealtimeClient extends EventEmitter<Events> {
         return;
       case "auth_ok": {
         AuthOkFrameSchema.safeParse(raw);
-        this.reauthing = false;
+        if (this.renewing === ws) this.renewing = undefined;
         return;
       }
       case "error": {
@@ -458,14 +458,14 @@ export class RealtimeClient extends EventEmitter<Events> {
   }
 
   private async reauth(ws: WebSocket): Promise<void> {
-    if (this.reauthing) return;
-    this.reauthing = true;
+    if (this.ws !== ws || this.renewing === ws) return;
+    this.renewing = ws;
     try {
       const t = await this.o.tokens.getToken(true);
-      if (ws.readyState === WebSocket.OPEN)
+      if (this.ws === ws && ws.readyState === WebSocket.OPEN)
         ws.send(outgoingFrame({ t: "auth", token: t.accessToken }));
     } catch (e) {
-      this.reauthing = false;
+      if (this.renewing === ws) this.renewing = undefined;
       this.log.warn("token re-up failed", { error: errorMessage(e) });
     }
   }

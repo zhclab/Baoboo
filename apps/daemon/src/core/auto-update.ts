@@ -14,7 +14,7 @@ import { settleSwap } from "./swap-recovery.js";
 import {
   collectInstallReceipt,
   failedInstallGuidance,
-  INSTALL_REPORT_ENV,
+  installerEnv,
   installResult,
   limitInstallerDrain,
   type InstallRun,
@@ -418,7 +418,7 @@ function runShellReported(
     const receipt = collectInstallReceipt(script);
     const p = spawn("/bin/sh", ["-s"], {
       stdio: ["pipe", "pipe", "pipe", "pipe"],
-      env: { ...env, ...INSTALL_REPORT_ENV },
+      env: installerEnv(env),
       detached: true,
     });
     limitInstallerDrain(p);

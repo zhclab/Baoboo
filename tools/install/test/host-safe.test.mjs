@@ -69,7 +69,7 @@ describe("every installer test that runs the script uses them", () => {
       .map((f) => path.join(d, f)),
   );
   const runners = files.filter((f) =>
-    /bakeInstaller\(|safeBake\(/.test(fs.readFileSync(f, "utf8")),
+    /bakeInstaller\(|bakeSigned\(|safeBake\(/.test(fs.readFileSync(f, "utf8")),
   );
   it("finds the installer's test files", () => {
     expect(runners.length).toBeGreaterThanOrEqual(3);

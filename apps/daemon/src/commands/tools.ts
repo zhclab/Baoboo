@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { APPS, getApp } from "../adapters/apps/index.js";
 import { disconnectCommand, installed } from "./connect.js";
+import { appConnected } from "../core/removal-owed.js";
 import { claudeProgramPath } from "./claude-bin.js";
 import {
   baobooCommand,
@@ -39,7 +40,7 @@ export function hostsFound(
   return APPS.filter(
     (a) =>
       (SHARE_HOSTS as readonly string[]).includes(a.id) &&
-      installed(a, env) &&
+      installed(a, env, opts.claudeFolders) &&
       (!opts.claudeNeedsProgram ||
         a.id !== "claude-code" ||
         claudeProgramPath({}, env, opts.claudeFolders) !== undefined),
@@ -88,6 +89,7 @@ export function registerTools(o: {
         continue;
       }
       recordWritten(o.home, at);
+      appConnected(userHome, env, o.home, id, at);
       res.push({
         app: id,
         ok: true,
@@ -308,7 +310,7 @@ export function pointEntriesAtThisProgram(o: {
 }): PointResult[] {
   const out: PointResult[] = [];
   const mcpAt = o.cmd.args.lastIndexOf("mcp");
-  if (mcpAt < 0) throw new Error("this program's command has no `mcp`");
+  if (mcpAt < 0) throw new Error("this program's command has no mcp part");
   const selfPrefix = [o.cmd.command, ...o.cmd.args.slice(0, mcpAt)];
   for (const id of o.apps) {
     const app = getApp(id);

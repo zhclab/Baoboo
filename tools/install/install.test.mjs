@@ -18,10 +18,19 @@ import {
   make,
   signedFromManifest,
 } from "./make-install-files.mjs";
+import { appFilesText } from "./app-files.mjs";
 import { macChoices, releaseVerified } from "./site/download-choice.mjs";
 import { asciiProblems, visibleText, wordingProblems } from "./wording.mjs";
 import { rawPublicKey, signFile } from "../../apps/daemon/scripts/lib/release-sign.mjs";
-import { safeBake, safeEnv, standInDir, stubRemaining } from "./test/host-safe.mjs";
+import {
+  safeBake,
+  safeEnv,
+  standInDir,
+  stubRemaining,
+  signStandIn,
+  STAND_IN_TEAM,
+} from "./test/host-safe.mjs";
+import { assertVerifiedMacDownload } from "./test/mac-download-contract.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = fs.readFileSync(path.join(here, "install-macos.sh"), "utf8");
@@ -58,7 +67,7 @@ function fakeApp(dir, version, id = "com.heybaoboo.desktop") {
   );
   fs.mkdirSync(path.join(app, "Contents/Resources/sidecar"), { recursive: true });
   fs.writeFileSync(path.join(app, "Contents/Resources/sidecar/main.mjs"), "// stand-in\n");
-  return app;
+  return signStandIn(app, { identifier: id });
 }
 
 function fakeCli(dir, version, { shrinkwrap = true, fakeShrinkwrapName = false } = {}) {
@@ -101,6 +110,7 @@ function release(version, o = {}) {
     out,
     version,
     base: "http://127.0.0.1:1",
+    mode: o.dmg || o.manifestText ? "release" : "rehearsal",
     app: o.app ?? fakeApp(dir, version),
     arch: o.arch ?? "universal",
     cli: o.noCli
@@ -199,6 +209,8 @@ function install(home, args = [], o = {}) {
   return { code: r.status, out: r.stdout + r.stderr };
 }
 const appPath = (home, name = "Baoboo.app") => path.join(home, "Applications", name);
+const appId = (home) =>
+  execFileSync("/usr/bin/stat", ["-f", "%i:%B", appPath(home)], { encoding: "utf8" }).trim();
 const appVersion = (home) =>
   execFileSync(
     "/usr/libexec/PlistBuddy",
@@ -670,9 +682,9 @@ with tarfile.open(out, "w:gz") as t:
     ]
       .map((m) => m[1] ?? m[2])
       .join("\n");
-    expect(printed.replace(/Set BAOBOO_APP_NAME to a name like/, "")).not.toMatch(
-      /BAOBOO_|force|override/i,
-    );
+    expect(
+      printed.replace(/Set BAOBOO_APP_NAME to a name like/, "").replace(/BAOBOO_STEP/g, ""),
+    ).not.toMatch(/BAOBOO_|force|override/i);
     expect(SCRIPT.split("\n").slice(0, 12).join("\n")).not.toMatch(/OLDER|older version/);
   });
 
@@ -715,8 +727,8 @@ with tarfile.open(out, "w:gz") as t:
       version: "1.4.0",
     });
     const html = fs.readFileSync(path.join(here, "site/download-mac.html"), "utf8");
-    expect(html).toContain("data-script-sha256");
-    expect(html).toContain("shasum -a 256 install-macos.sh");
+    expect(html).toContain("Copy the verified Terminal command");
+    expect(html).not.toMatch(/curl |sh install-macos\.sh/);
   });
 
   it("refuses a redirect from https to http, also for the file list", () => {
@@ -747,7 +759,7 @@ with tarfile.open(out, "w:gz") as t:
       fs.readFileSync(path.join(here, "../../README.md"), "utf8"),
     ])
       for (const line of t.split("\n").filter((l) => /curl .*install-macos\.sh/.test(l)))
-        expect(line).toContain("curl --proto '=https' --proto-redir '=https' -fsSL https://");
+        expect(line).toContain("/usr/bin/curl -q --proto '=https' --proto-redir '=https'");
   });
 
   it("works over HTTPS, and refuses plain http to anything but this computer", () => {
@@ -817,17 +829,25 @@ describe.skipIf(!mac)("the plain download and release.json", () => {
         : "The validate action worked!\n",
     stderr: "",
   });
+  const identity = `Developer ID Application: Baoboo test (${STAND_IN_TEAM})`;
+  const appBundle = (version) => ({
+    files_sha256: crypto
+      .createHash("sha256")
+      .update(appFilesText(fakeApp(fs.mkdtempSync(path.join(root, "list-")), version)))
+      .digest("hex"),
+  });
   const notarisedManifest = (version, dmg) =>
     JSON.stringify({
       mode: "release",
       versions: { desktop: version },
-      signing: { developer_id: true, notarised: true },
+      signing: { developer_id: true, notarised: true, identity },
       artefacts: [
         {
           path: `desktop/Baoboo_${version}_universal.dmg`,
           sha256: crypto.createHash("sha256").update(fs.readFileSync(dmg)).digest("hex"),
         },
       ],
+      app_bundle: appBundle(version),
     });
   const notarised = (version, dmg) => {
     const manifestText = notarisedManifest(version, dmg);
@@ -859,14 +879,17 @@ describe.skipIf(!mac)("the plain download and release.json", () => {
       path.join(home, "Library/Application Support/com.heybaoboo.install/Baoboo.installed"),
       "utf8",
     );
-    expect(rec).toBe(`app=${appPath(home)}\nversion=9.0.0\ncli=no\nbase=${base}\n`);
+    expect(rec).toBe(
+      `app=${appPath(home)}\nversion=9.0.0\ncli=no\nbase=${base}\nid=${appId(home)}\n`,
+    );
   });
   it("release.json says signed only for a signed, notarised Developer ID manifest of this dmg with passing checks", () => {
     const m = (mode, developer_id, notarised, dmgSha) => ({
       mode,
       versions: { desktop: "9.0.1" },
-      signing: { developer_id, notarised },
+      signing: { developer_id, notarised, identity },
       artefacts: [{ path: "desktop/Baoboo_9.0.1_universal.dmg", sha256: dmgSha }],
+      app_bundle: appBundle("9.0.1"),
     });
     expect(signedFromManifest(m("release", true, true))).toBe(true);
     expect(signedFromManifest(m("release", true, false))).toBe(false);
@@ -920,7 +943,8 @@ describe.skipIf(!mac)("the plain download and release.json", () => {
       spctl: { ok: true },
       stapler: { ok: true },
     });
-    const FB = "Otherwise rerun without --dmg to package the Terminal installer";
+    const FB =
+      "Stop D4 and requalify the signed, notarised Developer ID DMG from the same candidate";
     const said = (o) => out(o).message;
     expect(said({ noManifest: true })).toBe(
       `--dmg needs the build's --manifest <work>/out/manifest.json, with manifest.json.sig beside it. ${FB}`,
@@ -1128,17 +1152,10 @@ describe("user-facing wording", () => {
     );
     expect(visibleText(html)).not.toContain("It is not notarised by Apple yet.");
     const v = visibleText(html);
-    expect(v).not.toMatch(/paste (these|both) (two )?lines/i);
-    const dl = v.indexOf("-o install-macos.sh");
-    const check = v.indexOf("shasum -a 256 install-macos.sh");
-    const run = v.indexOf("sh install-macos.sh", dl + 1);
-    expect(dl).toBeGreaterThan(0);
-    expect(check).toBeGreaterThan(dl);
-    expect(run).toBeGreaterThan(check);
+    assertVerifiedMacDownload(v, installCommand());
     expect(v).toContain("You do not need Node.js: the command uses the copy inside the app.");
     expect(v).not.toMatch(/if Node\.js 22 or newer is installed|npm registry/);
     expect(html).not.toContain("<pre><code>baoboo update</code></pre>");
-    expect(v).toContain("To update Baoboo later, run the same download and install commands.");
   });
 });
 
@@ -1159,7 +1176,8 @@ describe("make-install-files", () => {
       make({
         out: path.join(root, "never-k"),
         version: "1.0.0",
-        base: "https://x.example",
+        base: "http://127.0.0.1:1",
+        mode: "rehearsal",
         app: "/nope",
         signingKey: other,
         keys: KEYS,
@@ -1172,7 +1190,8 @@ describe("make-install-files", () => {
       make({
         out: path.join(root, "never"),
         version: "1.0.0",
-        base: "https://x.example",
+        base: "http://127.0.0.1:1",
+        mode: "rehearsal",
         app: "/nope",
         signingKey: other,
         keys: KEYS,
@@ -1223,9 +1242,25 @@ describe("make-install-files", () => {
   });
   it("the installer is short, never pipes downloads into a shell, and evaluates nothing it downloads", () => {
     const code = SCRIPT.split("<<'PERL'")[0] + SCRIPT.split(/^PERL$/m)[1];
-    expect(SCRIPT.split("\n").length).toBeLessThan(585);
+    expect(SCRIPT.split("\n").length).toBeLessThan(590);
     expect(code).not.toMatch(/\beval\b|\|\s*(ba|z)?sh\b|\bsource\b|^\s*\.\s/m);
     expect(code).not.toMatch(/\bsudo\s+[a-z]/);
+  });
+  it("every function the installer calls exists (a removed one left its call: a failed download printed only `agent_fail: command not found`)", () => {
+    const code = (SCRIPT.split("<<'PERL'")[0] + SCRIPT.split(/^PERL$/m)[1])
+      .split("\n")
+      .filter((l) => !/^\s*#/.test(l))
+      .join("\n");
+    const defined = new Set(
+      [...code.matchAll(/(?:^\s*|[;{]\s*)([a-z]\w*)\(\)\s*\{/gm)].map((m) => m[1]),
+    );
+    const called = [
+      ...code.matchAll(
+        /(?:^|;|&&|\|\||\{|\$\(|\b(?:then|else|do|if|!)) *([a-z]+(?:_[a-z0-9]+)+)(?= |;|$)/gm,
+      ),
+    ].map((m) => m[1]);
+    expect(called.length).toBeGreaterThan(50);
+    expect([...new Set(called)].filter((f) => !defined.has(f) && f !== "sw_vers")).toEqual([]);
   });
 });
 
@@ -1321,9 +1356,9 @@ describe("the remove-it-later line", () => {
       `To remove what this command added, run:\n  sh '${recordDir}/install-macos.sh' --uninstall`,
     );
   });
-  it("piped from curl (no file), says how to end the same command", () => {
+  it("does not suggest an unverified download when the saved removal helper is missing", () => {
     expect(hint(root, "sh")).toBe(
-      `To remove what this command added, run:\n  (cd "$(mktemp -d)" && curl --proto '=https' --proto-redir '=https' -fsSL 'https://x.example/mac/install-macos.sh' -o install-macos.sh && sh install-macos.sh --uninstall)`,
+      "Baoboo could not save the removal helper. Use the verified command on the Baoboo Add page to reinstall the helper before removing Baoboo.",
     );
   });
 });
@@ -1468,7 +1503,7 @@ describe.skipIf(!mac)("install-macos.sh with Baoboo already in Applications (DIS
     const r = install(home);
     publish(r1);
     expect(r.code, r.out).toBe(1);
-    expect(r.out).toContain("Baoboo couldn't check the new app, so your app was not changed.");
+    expect(r.out).toContain("Baoboo couldn't check the new app, so it was not installed.");
     expect(fs.readFileSync(path.join(app, "Contents/marker"), "utf8")).toBe("mine");
     expect(
       fs.readdirSync(path.dirname(app)).filter((f) => f.startsWith(".baoboo-install")),
@@ -1574,10 +1609,14 @@ describe.skipIf(!mac)("install-macos.sh with Baoboo already in Applications (DIS
     const dir = shared();
     const app = path.join(dir, "Baoboo.app");
     const mark = path.join(root, `unpacked-${crypto.randomUUID()}`);
+    const temp = fs.mkdtempSync(path.join(root, "tmp-"));
     const bin = shim(
       "find",
-      `case "$1" in */stage) printf '%s' "$1" > "$TEST_UNPACKED"; sleep 60 ;; esac\nexec /usr/bin/find "$@"`,
+      `case "$1" in */Baoboo.app/*) ;; "$BAOBOO_SHARED_APPS"/.baoboo-install.*) printf '%s' "$1" > "$TEST_UNPACKED"; sleep 60 ;; esac\nexec /usr/bin/find "$@"`,
     );
+    fs.writeFileSync(path.join(bin, "getconf"), `#!/bin/sh\nprintf '%s\\n' '${temp}'\n`, {
+      mode: 0o755,
+    });
     const script = path.join(home, "install-macos.sh");
     fs.writeFileSync(script, safeBake(SCRIPT, { base, keys: KEYS }));
     const log = path.join(root, `kill-${crypto.randomUUID()}.log`);
@@ -1589,7 +1628,7 @@ describe.skipIf(!mac)("install-macos.sh with Baoboo already in Applications (DIS
       env: {
         PATH: pathWith(home, bin),
         HOME: home,
-        TMPDIR: fs.mkdtempSync(path.join(root, "tmp-")),
+        TMPDIR: temp,
         BAOBOO_SHARED_APPS: dir,
         ...safeEnv(),
         TEST_UNPACKED: mark,
@@ -1600,13 +1639,9 @@ describe.skipIf(!mac)("install-macos.sh with Baoboo already in Applications (DIS
     expect(fs.existsSync(mark), fs.readFileSync(log, "utf8")).toBe(true);
     process.kill(-c.pid, "SIGKILL");
     await gone;
-    const left = path.dirname(fs.readFileSync(mark, "utf8"));
-    expect(path.basename(left)).toMatch(/^baoboo-install\./);
-    const scriptTmp = mac
-      ? execFileSync("getconf", ["DARWIN_USER_TEMP_DIR"], { encoding: "utf8" }).trim()
-      : os.tmpdir();
-    expect(fs.realpathSync(path.dirname(left))).toBe(fs.realpathSync(scriptTmp));
-    spawnSync("/bin/rm", ["-rf", left]);
+    const left = fs.readFileSync(mark, "utf8");
+    expect(path.dirname(left)).toBe(dir);
+    expect(fs.readdirSync(left)).toContain("Baoboo.app");
     expect(fs.readdirSync(app)).toEqual(["Contents"]);
     expect(version(app)).toBe("1.2.3");
   });

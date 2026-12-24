@@ -71,7 +71,7 @@ export async function namesOf(
     const a = byId.get(id);
     return a
       ? `${quoteName(a.display_name)} (Baoboo ID ${formatBaobooId(a.handle)})`
-      : `Unknown person (internal ID ${id}).`;
+      : `Unknown person (ID ${id}).`;
   };
 }
 

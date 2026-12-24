@@ -18,7 +18,7 @@ export function effectiveSnapshot(snapshot: string | null | undefined): string {
 }
 
 export const MODE_UNREAD_STEP =
-  "Send any normal message in the conversation (not a `!` command), then run `baoboo share` again.";
+  "Send any normal message in the conversation (not one that starts with !), then run baoboo share again.";
 
 export const MODE_UNREAD_WAITING =
   "A message is waiting: Baoboo can't see what your shared conversation may do. Send any normal message there.";

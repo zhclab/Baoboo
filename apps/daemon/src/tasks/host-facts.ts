@@ -318,7 +318,8 @@ export function purgeForkIn(claudeDir: string, forkId: string, cwd: string | und
   dirs.push(...projectDirsOf(projects, cwd));
   try {
     for (const d of fs.readdirSync(projects)) dirs.push(path.join(projects, d));
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") return false;
   }
   let ok = true;
   for (const d of new Set(dirs)) {

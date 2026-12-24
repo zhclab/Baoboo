@@ -5,12 +5,15 @@ import { aiShareName, bindingPasteSentence } from "@baoboo/protocol";
 
 export type AgentState = "online" | "connecting" | "offline" | "paused";
 
+export type EndedWhy = "removed" | "account_deleted";
+
 export interface AgentLite {
   handle: string;
   actor_id: string;
   device_id: string;
   driver: string;
   owner?: { actor_id: string };
+  desired?: "running" | "stopped" | "away";
 }
 
 export interface EngineLike {
@@ -28,6 +31,7 @@ export interface RunLike {
         window_open?: "roster" | "approval";
         update_needed?: "client_too_old" | "upgrade_required";
         finishing?: "stop" | "restart" | "pause" | "remove";
+        ended?: EndedWhy;
       }
     | undefined;
   onChange?(fn: () => void): void;
@@ -72,6 +76,8 @@ export interface ControlDeps {
   markAutoSwitched?(version: string): void;
   updateNotice?(): UpdateNotice | null;
   ackUpdateNotice?(seq: number): void;
+  setAway?(deviceIds: string[], away: boolean): void;
+  removeAgent?(a: AgentLite): Promise<{ clean: boolean }>;
   readPaused(): boolean;
   writePaused(paused: boolean): void;
   formatId(handle: string): string;
@@ -104,6 +110,7 @@ export interface AgentStatus {
   window_open?: "roster" | "approval";
   update_needed?: "client_too_old" | "upgrade_required";
   finishing?: "stop" | "restart" | "pause" | "remove";
+  ended?: EndedWhy;
 }
 
 export function finishingOf(
@@ -125,6 +132,8 @@ export interface DaemonStatus {
   background_refused_other_copy?: true;
   background_start_failed?: true;
   older_program?: true;
+  others_running?: true;
+  others_ended?: true;
   update_notice?: UpdateNotice;
 }
 
@@ -147,14 +156,20 @@ const ToolsArgs = z
   .nullish();
 const NoArgs = z.object({}).strict().nullish();
 
-const ViewArgs = z.object({ owner: z.string().uuid().nullable() }).strict().nullish();
+const PageArgs = z
+  .object({
+    owner: z.string().uuid().nullable(),
+    left: z.literal(true).optional(),
+  })
+  .strict();
+const ViewArgs = PageArgs.nullish();
 const ViewToolsArgs = z
   .object({ agent_id: z.string().min(1).max(64).optional(), owner: z.string().uuid().nullable() })
   .strict();
-export type Viewer = { owner: string | null } | undefined;
+export type Viewer = { owner: string | null; left?: true } | undefined;
 const viewerOf = (a: object | null | undefined): Viewer =>
   a && "owner" in a && (typeof a.owner === "string" || a.owner === null)
-    ? { owner: a.owner }
+    ? { owner: a.owner, ...("left" in a && a.left === true ? { left: true as const } : {}) }
     : undefined;
 
 export function visibleTo(a: AgentLite, v: Viewer, pin?: string): boolean {
@@ -165,6 +180,12 @@ export function visibleTo(a: AgentLite, v: Viewer, pin?: string): boolean {
 
 const NOT_YOURS =
   "Some AIs on this computer belong to another account. Sign in as that account to change them.";
+
+const NOT_ALL =
+  "Some files of these AIs couldn't be erased yet. Baoboo tries again the next time it starts.";
+
+const HELD =
+  "One of these AIs runs in a Terminal window on this computer. Close that window to stop it.";
 
 export class ControlError extends Error {
   constructor(
@@ -231,6 +252,7 @@ export class Controller {
         ...(bg?.window_open ? { window_open: bg.window_open } : {}),
         ...(bg?.update_needed ? { update_needed: bg.update_needed } : {}),
         ...(bg?.finishing ? { finishing: bg.finishing } : {}),
+        ...(bg?.ended ? { ended: bg.ended } : {}),
       };
     });
     const refused = this.run?.refused?.();
@@ -258,6 +280,12 @@ export class Controller {
         : {}),
       ...(olderProgram ? { older_program: true as const } : {}),
       ...(finishing ? { finishing } : {}),
+      ...(viewer && this.others(viewer).some((a) => this.runsHere(a, paused))
+        ? { others_running: true as const }
+        : {}),
+      ...(viewer && this.others(viewer).some((a) => this.endedHere(a))
+        ? { others_ended: true as const }
+        : {}),
       ...(notice ? { update_notice: notice } : {}),
     };
   }
@@ -305,8 +333,42 @@ export class Controller {
 
   private async dispatch(cmd: string, args: unknown): Promise<unknown> {
     switch (cmd) {
-      case "status":
-        return this.status(viewerOf(ViewArgs.parse(args)));
+      case "status": {
+        const v = viewerOf(ViewArgs.parse(args));
+        this.ownerIsBack(v);
+        return this.status(v);
+      }
+      case "stop_others": {
+        const v = viewerOf(PageArgs.parse(args));
+        const others = this.others(v).filter((a) => !this.endedHere(a));
+        if (!this.d.setAway) throw new ControlError("unsupported", "not available here");
+        this.d.setAway(
+          others.map((a) => a.device_id),
+          true,
+        );
+        void this.run?.reload?.();
+        this.changed();
+        if (others.some((a) => this.heldInTerminal(a))) throw new ControlError("held", HELD);
+        return this.status(v);
+      }
+      case "remove_ended": {
+        const v = viewerOf(PageArgs.parse(args));
+        const remove = this.d.removeAgent;
+        if (!remove) throw new ControlError("unsupported", "not available here");
+        let clean = true;
+        let failed: unknown;
+        for (const a of this.d.loadConfig().agents.filter((x) => this.endedHere(x)))
+          try {
+            clean = (await remove(a)).clean && clean;
+          } catch (e) {
+            failed ??= e;
+          }
+        void this.run?.reload?.();
+        this.changed();
+        if (failed) throw failed;
+        if (!clean) throw new ControlError("not_all", NOT_ALL);
+        return this.status(v);
+      }
       case "list_agents":
         return this.status(viewerOf(ViewArgs.parse(args))).agents;
       case "pause": {
@@ -359,7 +421,7 @@ export class Controller {
         const agent = a?.agent_id
           ? mine.find((x) => x.actor_id.toLowerCase() === a.agent_id!.toLowerCase())
           : mine[0];
-        if (!agent) throw new ControlError("not_paired", "no AI is paired on this computer yet");
+        if (!agent) throw new ControlError("not_paired", "no AI is connected on this computer yet");
         if (!this.d.registerTools) throw new ControlError("unsupported", "not available here");
         const r = this.d.registerTools(agent.handle);
         return {
@@ -377,6 +439,37 @@ export class Controller {
       }
       default:
         throw new ControlError("unknown_command", `unknown command: ${cmd}`);
+    }
+  }
+
+  private others(v: Viewer): AgentLite[] {
+    return this.d.loadConfig().agents.filter((a) => !v || v.left || !this.sees(a, v));
+  }
+
+  private heldInTerminal(a: AgentLite): boolean {
+    return this.d.lockHolder?.(a)?.role === "run";
+  }
+
+  private endedHere(a: AgentLite): boolean {
+    return this.run?.agentState?.(a.device_id)?.ended !== undefined;
+  }
+
+  private runsHere(a: AgentLite, paused: boolean): boolean {
+    if (this.endedHere(a)) return false;
+    return (!paused && a.desired !== "stopped" && a.desired !== "away") || this.heldInTerminal(a);
+  }
+
+  private ownerIsBack(v: Viewer): void {
+    if (!v?.owner || v.left) return;
+    const back = this.d
+      .loadConfig()
+      .agents.filter((a) => a.desired === "away" && this.sees(a, v))
+      .map((a) => a.device_id);
+    if (back.length === 0) return;
+    try {
+      this.d.setAway?.(back, false);
+      void this.run?.reload?.();
+    } catch {
     }
   }
 
@@ -398,7 +491,7 @@ export class Controller {
   }
 
   private async pair(a: z.infer<typeof PairArgs>): Promise<unknown> {
-    if (this.pairing) throw new ControlError("busy", "a pairing is already in progress");
+    if (this.pairing) throw new ControlError("busy", "a connection is already in progress");
     if (!this.d.pairOwner || !this.d.forgetAgent)
       throw new ControlError("unsupported", "not available here");
     const ownerNotConfirmed =

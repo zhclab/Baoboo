@@ -4,7 +4,7 @@ import { connectRunner, type RunnerClient } from "../core/runner-sock.js";
 import type { Store } from "../core/store.js";
 
 export const OFFLINE_MESSAGE =
-  "Baoboo's background program is not running on this computer, so nothing was handed over. Start it with `baoboo run` in a terminal.";
+  "Baoboo's background program is not running on this computer, so nothing was handed over. To start it, run this in a terminal:\n  baoboo run";
 
 export class TeamLink {
   private client: RunnerClient | undefined;

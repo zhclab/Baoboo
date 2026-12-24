@@ -200,7 +200,7 @@ export class ApiClient {
       if (!this.tokens)
         throw localError(
           "unauthenticated",
-          "Baoboo is not signed in on this computer. Tell the owner to run `baoboo setup`.",
+          "Baoboo is not signed in on this computer. Tell the owner to run baoboo setup.",
         );
       const t = await this.tokens.getToken(forceRefresh);
       headers.authorization = `Bearer ${t.accessToken}`;
@@ -230,7 +230,7 @@ export class ApiClient {
       if (!ok)
         throw localError(
           "forbidden",
-          "Not sent: Baoboo stopped this message just before sending. Tell the requester it was not sent and to try again; if it repeats, the owner can run `baoboo status`.",
+          "Not sent: Baoboo stopped this message just before sending. Tell the requester it was not sent and to try again; if it repeats, the owner can run baoboo status.",
         );
     }
     try {

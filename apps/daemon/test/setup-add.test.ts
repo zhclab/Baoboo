@@ -63,7 +63,7 @@ describe("baoboo setup --add", () => {
     expect(new ConfigStore(h).load().agents.map((a) => a.device_id)).toEqual(["d1", "d2"]);
     const text = out.join("\n");
     expect(text).toContain(
-      "Step 1 of 4: pair one more AI with this computer (already here: Baoboo ID 1111 2221).",
+      "Step 1 of 4: connect one more AI to this computer (already here: Baoboo ID 1111 2221).",
     );
     expect(out.filter((l) => l === SECOND_AI_NOTICE)).toHaveLength(1);
     expect(out.at(-1)).toContain("Baoboo ID 1111 2222");
@@ -92,7 +92,7 @@ describe("baoboo setup --add", () => {
     expect(log).toEqual(["connect claude-code", "service", "friends 11112221", "friends 11112222"]);
     const text = out.join("\n");
     expect(text).toContain(
-      "Step 1 of 4: already paired (Baoboo ID 1111 2221, Baoboo ID 1111 2222). To add another AI, run:\n  baoboo setup --add",
+      "Step 1 of 4: already connected (Baoboo ID 1111 2221, Baoboo ID 1111 2222). To add another AI, run:\n  baoboo setup --add",
     );
     expect(text).not.toContain(SECOND_AI_NOTICE);
     expect(text).toContain(
@@ -115,7 +115,7 @@ describe("baoboo setup --add", () => {
       SETUP_SAID_NEXT_STEP_EXIT,
     );
     expect(out.join("\n")).toContain(
-      "Pairing didn't finish. Details: You already have the most AIs for now.",
+      "Connecting didn't finish. Details: You already have the most AIs for now.",
     );
     expect(out.join("\n")).toContain(
       "To get a new code, run your original setup command with the same options.",

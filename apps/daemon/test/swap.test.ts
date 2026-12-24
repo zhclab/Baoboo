@@ -101,6 +101,7 @@ function machine(): { home: string; prefix: string; script: string } {
   const home = fs.mkdtempSync(path.join(root, "home-"));
   const prefix = path.join(home, "npm-global");
   const script = path.join(home, "install.sh");
+  fs.mkdirSync(path.join(home, "tmp"));
   fs.writeFileSync(
     script,
     fs.readFileSync(SCRIPT, "utf8").replace("@@BAOBOO_RELEASE_KEYS@@", key.pub),
@@ -121,6 +122,7 @@ function install(
       env: {
         PATH: process.env.PATH,
         HOME: m.home,
+        TMPDIR: path.join(m.home, "tmp"),
         BAOBOO_DL_BASE: base,
         BAOBOO_HOME: path.join(m.home, ".baoboo"),
         BAOBOO_RESTARTS_AFTER: "1",
@@ -161,9 +163,9 @@ function shim(m: { home: string }): string {
     f,
     `#!/bin/sh
 n=$(cat "$SHIM_COUNT" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$SHIM_COUNT"
-if [ "$n" = "$SHIM_KILL_AT" ] && [ "$SHIM_WHEN" = before ]; then kill -9 $PPID; sleep 5; fi
+if [ "$n" = "$SHIM_KILL_AT" ] && [ "$SHIM_WHEN" = before ]; then kill -9 $PPID; exit 1; fi
 /bin/mv "$@"; rc=$?
-if [ "$n" = "$SHIM_KILL_AT" ] && [ "$SHIM_WHEN" = after ]; then kill -9 $PPID; sleep 5; fi
+if [ "$n" = "$SHIM_KILL_AT" ] && [ "$SHIM_WHEN" = after ]; then kill -9 $PPID; exit 1; fi
 exit $rc
 `,
     { mode: 0o755 },
@@ -221,6 +223,12 @@ describe.skipIf(notOn(["win32"], "install.sh is a POSIX shell script"))(
           expect(fs.existsSync(path.join(lib(m.prefix), ".baoboo-swap")), `${at} ${when}`).toBe(
             false,
           );
+          const temp = fs.readdirSync(path.join(m.home, "tmp")).filter((n) => n.startsWith("tmp."));
+          expect(temp, `${at} ${when}`).toEqual([]);
+          const half = fs
+            .readdirSync(lib(m.prefix))
+            .filter((n) => n.startsWith(".baoboo-cli-new."));
+          expect(half, `${at} ${when}`).toEqual([]);
         }
       expect(gaps.length).toBeLessThanOrEqual(2);
     }, 600_000);

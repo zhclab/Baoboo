@@ -12,7 +12,7 @@ describe("a too-old computer is 'Update Baoboo', not 'offline'", () => {
     });
   });
   it("other failures stay offline without the update flag", () => {
-    for (const reason of ["crashed", "ended", "refused", undefined])
+    for (const reason of ["crashed", "refused", undefined])
       expect(viewOf({ actual: "failed", reason } as never)).toEqual({ state: "offline" });
   });
   it("the bridge keeps the flag for the web app", () => {

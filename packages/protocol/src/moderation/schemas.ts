@@ -29,6 +29,8 @@ export const RightsSessionBindingSchema = z.strictObject({
 });
 export type RightsSessionBinding = z.infer<typeof RightsSessionBindingSchema>;
 
+export const NamedSignOutRequestSchema = z.strictObject({ session: RightsSessionBindingSchema });
+
 export const ReportTargetSchema = z.object({
   type: z.enum(REPORT_TARGET_TYPES),
   id: IdSchema,
@@ -156,20 +158,17 @@ export const AdminReportNoteSchema = z.object({
   note: z.string(),
   created_at: TimestampSchema,
 });
+export const AdminFileStateSchema = z.object({
+  revision: z.string(),
+  state: z.enum(["available", "taken_down", "purged", "unavailable"]),
+  legal_hold: z.boolean(),
+});
+export const AdminFileResponseSchema = responseObject({ file: AdminFileStateSchema });
 export const AdminReportDetailSchema = AdminReportBaseSchema.extend({
   evidence: z.record(z.string(), z.unknown()),
   evidence_file_ids: z.array(IdSchema),
   notes: z.array(AdminReportNoteSchema),
-  file_actions: z
-    .record(
-      IdSchema,
-      z.object({
-        revision: z.string(),
-        state: z.enum(["available", "taken_down", "purged", "unavailable"]),
-        legal_hold: z.boolean(),
-      }),
-    )
-    .optional(),
+  file_actions: z.record(IdSchema, AdminFileStateSchema).optional(),
 });
 export const AdminReportListQuerySchema = PageQuerySchema.extend({
   status: z.enum(REPORT_STATUSES).optional(),
@@ -243,6 +242,7 @@ export const AdminTakedownFileRequestSchema = requestObject({
   reason: ReasonSchema,
   report_id: IdSchema.optional(),
   seen_revision: z.string().length(64).optional(),
+  copyright: z.boolean().optional(),
   preserve_object: z.boolean().optional(),
 });
 export const TAKEDOWN_PURGE_AFTER_DAYS = 60;

@@ -16,8 +16,10 @@ import {
 } from "../core/path-identity.js";
 import type { BindingMode } from "@baoboo/protocol";
 import type { BoundSession } from "./types.js";
+import { HELD_SCRUB, K_ORPHAN_CARDS, parseCardIds, relayTextMark } from "./held-erase.js";
 
 import type { PermissionRestore } from "./effects.js";
+import type { OwedRestore } from "./owed-restore.js";
 
 export interface InstructionRestore {
   file: string;
@@ -117,8 +119,11 @@ CREATE TABLE IF NOT EXISTS bind_nonce (
 
 export const NONCE_KEEP = 50_000;
 
+const RELAY_KEEP_MS = 24 * 3_600_000;
+
 const K_BINDING = "bind.binding";
 const K_PENDING = "bind.pending";
+const K_OWED = "bind.owed_restore";
 const K_FOLDED = "bind.folded.";
 interface RawDelivery extends Omit<DeliveryRow, "deny_paths" | "tool_replied" | "fence_closed"> {
   deny_paths: string;
@@ -169,6 +174,18 @@ export class BindStore {
       store.db.exec("ALTER TABLE bind_held ADD COLUMN mentions TEXT NOT NULL DEFAULT '[]'");
     if (!relayCols.includes("writer_pid"))
       store.db.exec("ALTER TABLE bind_relay ADD COLUMN writer_pid INTEGER");
+    this.retireStaleRelay();
+  }
+
+  private retireStaleRelay(): void {
+    const stale = "state IN ('pending','writing') AND created_at < ?";
+    const cutoff = new Date(Date.now() - RELAY_KEEP_MS).toISOString();
+    if (!this.store.db.prepare(`SELECT 1 FROM bind_relay WHERE ${stale} LIMIT 1`).get(cutoff))
+      return;
+    this.store.db
+      .prepare(`UPDATE bind_relay SET state = 'abandoned', text = '' WHERE ${stale}`)
+      .run(cutoff);
+    this.erased();
   }
 
   getBinding(): BindingRecord | undefined {
@@ -176,6 +193,23 @@ export class BindStore {
   }
   setBinding(b: BindingRecord): void {
     this.store.setKv(K_BINDING, JSON.stringify(b));
+  }
+  getOwed(): OwedRestore[] {
+    return this.json<OwedRestore[]>(K_OWED) ?? [];
+  }
+  setOwed(o: OwedRestore[]): void {
+    this.store.setKv(K_OWED, JSON.stringify(o));
+  }
+  damaged(): boolean {
+    return [K_BINDING, K_OWED].some((k) => {
+      const raw = this.store.getKv(k);
+      try {
+        if (raw) JSON.parse(raw);
+        return false;
+      } catch {
+        return true;
+      }
+    });
   }
   clearBinding(): void {
     this.store.db.prepare("DELETE FROM kv WHERE key = ?").run(K_BINDING);
@@ -461,6 +495,7 @@ export class BindStore {
     return Date.now() - t < maxAgeMs;
   }
   relayPut(id: string, sessionId: string, text: string): void {
+    this.retireStaleRelay();
     this.store.db
       .prepare(
         "INSERT INTO bind_relay (id, session_id, text, state, created_at) VALUES (?, ?, ?, 'pending', ?)",
@@ -479,7 +514,7 @@ export class BindStore {
       .prepare(
         "SELECT writer_pid FROM bind_relay WHERE session_id = ? AND text = ? AND state = 'written' ORDER BY created_at DESC LIMIT 1",
       )
-      .get(sessionId, text) as { writer_pid: number | null } | undefined;
+      .get(sessionId, relayTextMark(text)) as { writer_pid: number | null } | undefined;
     return r?.writer_pid ?? undefined;
   }
   relayClaim(id: string): boolean {
@@ -494,14 +529,20 @@ export class BindStore {
   relayAbandon(id: string): boolean {
     return (
       this.store.db
-        .prepare("UPDATE bind_relay SET state = 'abandoned' WHERE id = ? AND state = 'pending'")
-        .run(id).changes > 0
+        .prepare(
+          "UPDATE bind_relay SET state = 'abandoned', text = '' WHERE id = ? AND state = 'pending'",
+        )
+        .run(id).changes > 0 && this.erased()
     );
   }
   relayMark(id: string, state: "written" | "failed" | "abandoned", error?: string): void {
+    const r = this.store.db.prepare("SELECT text FROM bind_relay WHERE id = ?").get(id) as
+      { text: string } | undefined;
+    if (!r) return;
     this.store.db
-      .prepare("UPDATE bind_relay SET state = ?, error = ? WHERE id = ?")
-      .run(state, error ?? null, id);
+      .prepare("UPDATE bind_relay SET state = ?, error = ?, text = ? WHERE id = ?")
+      .run(state, error ?? null, state === "written" ? relayTextMark(r.text) : "", id);
+    this.erased();
   }
   relayState(id: string): { state: string; error: string | null } | undefined {
     return this.store.db.prepare("SELECT state, error FROM bind_relay WHERE id = ?").get(id) as
@@ -541,8 +582,12 @@ export class BindStore {
     return this.store.db.prepare("SELECT * FROM bind_held ORDER BY created_at").all().map(heldOf);
   }
   updateHeld(id: string, patch: { state?: HeldRow["state"]; request_id?: string }): void {
-    if (patch.state)
-      this.store.db.prepare("UPDATE bind_held SET state = ? WHERE id = ?").run(patch.state, id);
+    if (patch.state) {
+      this.store.db
+        .prepare(`UPDATE bind_held SET ${heldSet(patch.state)} WHERE id = ?`)
+        .run(patch.state, id);
+      if (isEnded(patch.state)) this.erased();
+    }
     if (patch.request_id)
       this.store.db
         .prepare("UPDATE bind_held SET request_id = ? WHERE id = ?")
@@ -550,25 +595,31 @@ export class BindStore {
   }
   transitionHeld(id: string, from: HeldRow["state"][], to: HeldRow["state"]): boolean {
     const marks = from.map(() => "?").join(",");
-    return (
+    const moved =
       this.store.db
-        .prepare(`UPDATE bind_held SET state = ? WHERE id = ? AND state IN (${marks})`)
-        .run(to, id, ...from).changes > 0
-    );
+        .prepare(`UPDATE bind_held SET ${heldSet(to)} WHERE id = ? AND state IN (${marks})`)
+        .run(to, id, ...from).changes > 0;
+    if (moved && isEnded(to)) this.erased();
+    return moved;
   }
   denyOpenHeld(): void {
     this.noteAsked("state IN ('pending','asked','allowed')");
-    this.store.db
-      .prepare("UPDATE bind_held SET state = 'denied' WHERE state IN ('pending','asked','allowed')")
+    const r = this.store.db
+      .prepare(
+        `UPDATE bind_held SET state = 'denied', ${HELD_SCRUB} WHERE state IN ('pending','asked','allowed')`,
+      )
       .run();
+    if (r.changes > 0) this.erased();
   }
   denyHeldBefore(iso: string): number {
     this.noteAsked("state IN ('pending','asked','allowed') AND created_at < ?", [iso]);
-    return this.store.db
+    const n = this.store.db
       .prepare(
-        "UPDATE bind_held SET state = 'denied' WHERE state IN ('pending','asked','allowed') AND created_at < ?",
+        `UPDATE bind_held SET state = 'denied', ${HELD_SCRUB} WHERE state IN ('pending','asked','allowed') AND created_at < ?`,
       )
       .run(iso).changes;
+    if (n > 0) this.erased();
+    return n;
   }
   endedHeldWithCard(iso: string): Array<{ id: string; request_id: string }> {
     return this.store.db
@@ -593,12 +644,28 @@ export class BindStore {
   }
   dropHeldForWake(wakeId: string): void {
     this.noteAsked("wake_id = ? AND state IN ('pending','asked')", [wakeId]);
-    this.store.db
+    const r = this.store.db
       .prepare(
-        "UPDATE bind_held SET state = 'denied' WHERE wake_id = ? AND state IN ('pending','asked','allowed')",
+        `UPDATE bind_held SET state = 'denied', ${HELD_SCRUB} WHERE wake_id = ? AND state IN ('pending','asked','allowed')`,
       )
       .run(wakeId);
+    if (r.changes > 0) this.erased();
+  }
+  orphanCards(): string[] {
+    return parseCardIds(this.store.getKv(K_ORPHAN_CARDS));
+  }
+  orphanCardClosed(requestId: string): void {
+    const left = this.orphanCards().filter((id) => id !== requestId);
+    this.store.setKv(K_ORPHAN_CARDS, JSON.stringify(left));
+  }
+  private erased(): true {
+    this.store.checkpoint();
+    return true;
   }
 }
+
+const isEnded = (s: HeldRow["state"]): boolean => s === "denied" || s === "sent";
+const heldSet = (s: HeldRow["state"]): string =>
+  isEnded(s) ? `state = ?, ${HELD_SCRUB}` : "state = ?";
 
 export type { BindingMode };

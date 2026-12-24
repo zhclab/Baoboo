@@ -14,6 +14,9 @@ describe("the app's setup takes what the installer passes", () => {
     expect(SCRIPT).toContain(
       '(BAOBOO_PAIR_TOKEN="$PAIR_TOKEN"; export BAOBOO_PAIR_TOKEN; app_program setup --token-from-env <"$IN")',
     );
+    expect(SCRIPT).toContain(
+      '(BAOBOO_PAIR_TOKEN="$PAIR_TOKEN"; export BAOBOO_PAIR_TOKEN; app_program setup --agent --token-from-env </dev/null)',
+    );
     expect(SCRIPT).not.toMatch(/setup --token "\$PAIR_TOKEN"/);
   });
   it("the app's `setup` command accepts --token-from-env and takes the token out of its environment first", () => {

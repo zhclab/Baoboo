@@ -36,6 +36,7 @@ interface Relocation {
 
 interface Rule {
   template: string;
+  linux?: string;
   relocation?: Relocation;
   measured: boolean;
   unmeasuredVars?: readonly string[];
@@ -53,6 +54,7 @@ const RULES: Record<HostConfigKey, Rule> = {
   },
   claudeDesktop: {
     template: "~/Library/Application Support/Claude/claude_desktop_config.json",
+    linux: "~/.config/Claude/claude_desktop_config.json",
     measured: false,
   },
   codex: {
@@ -69,6 +71,7 @@ const RULES: Record<HostConfigKey, Rule> = {
   windsurf: { template: "~/.codeium/windsurf/mcp_config.json", measured: false },
   vscode: {
     template: "~/Library/Application Support/Code/User/mcp.json",
+    linux: "~/.config/Code/User/mcp.json",
     measured: false,
     unmeasuredVars: ["VSCODE_PORTABLE"],
   },
@@ -86,7 +89,11 @@ const RULES: Record<HostConfigKey, Rule> = {
   lmstudio: { template: "~/.lmstudio/mcp.json", measured: false },
   warp: { template: "~/.warp/.mcp.json", measured: false },
   codebuddy: { template: "~/.codebuddy/.mcp.json", measured: false },
-  jan: { template: "~/Library/Application Support/Jan/data/mcp_config.json", measured: false },
+  jan: {
+    template: "~/Library/Application Support/Jan/data/mcp_config.json",
+    linux: "~/.local/share/Jan/data/mcp_config.json",
+    measured: false,
+  },
   zcode: { template: "~/.zcode/cli/config.json", measured: false },
   kimi: { template: "~/.kimi-code/mcp.json", measured: false, unmeasuredVars: ["KIMI_CODE_HOME"] },
   antigravity: { template: "~/.gemini/config/mcp_config.json", measured: false },
@@ -138,6 +145,7 @@ export interface LocateInput {
   env?: NodeJS.ProcessEnv;
   home?: string;
   cwd?: string;
+  platform?: NodeJS.Platform;
   configDir?: string;
 }
 
@@ -169,7 +177,10 @@ export function locateHostConfig(key: HostConfigKey, o: LocateInput = {}): HostL
   const uncertain = (rule.unmeasuredVars ?? []).filter((v) => nonEmpty(env[v]) !== undefined);
   return {
     key,
-    file: expandHome(rule.template, home),
+    file: expandHome(
+      (o.platform ?? process.platform) === "linux" ? (rule.linux ?? rule.template) : rule.template,
+      home,
+    ),
     via: "default",
     ...(rel ? { variable: rel.variable } : {}),
     measured: rule.measured,

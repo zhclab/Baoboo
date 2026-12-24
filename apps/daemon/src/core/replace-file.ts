@@ -2,6 +2,7 @@
 // Copyright 2026 ZHC Lab Scientific
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 
 const NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
 
@@ -13,6 +14,25 @@ function modeOf(file: string, fallback: number): number {
     return fallback;
   }
 }
+
+export function linkTarget(file: string): string {
+  let cur = file;
+  for (let hops = 0; hops < 40; hops++) {
+    let to: string;
+    try {
+      to = fs.readlinkSync(cur);
+    } catch {
+      return cur;
+    }
+    cur = path.resolve(fs.realpathSync(path.dirname(cur)), to);
+  }
+  throw new Error(
+    `${file} is a link that leads back to itself. Fix the link, then run this again.`,
+  );
+}
+
+export const bomOf = (text: string): string => (text.startsWith("\uFEFF") ? "\uFEFF" : "");
+export const withoutBom = (text: string): string => text.slice(bomOf(text).length);
 
 export function replaceFile(file: string, text: string, o: { newMode?: number } = {}): void {
   const mode = modeOf(file, o.newMode ?? 0o600);

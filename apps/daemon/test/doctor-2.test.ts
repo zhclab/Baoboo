@@ -70,7 +70,7 @@ describe("doctor on a computer the server refuses", () => {
   it("a proxy's page is not the server's answer: nothing is called removed", async () => {
     for (const code of ["not_found", "unauthenticated"]) {
       const { pairing, run } = await check(code, false);
-      expect(pairing.title).toContain("could not confirm the pairing");
+      expect(pairing.title).toContain("could not confirm the connection");
       expect(pairing.fix).toContain("Wait a few minutes");
       expect(run.fix).toBe("baoboo run");
     }

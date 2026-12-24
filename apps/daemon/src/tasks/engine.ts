@@ -126,6 +126,7 @@ import {
 import { listPinnedProjectFolder } from "./list-folder.js";
 import { TaskReplyHost, type ReplyOutcome } from "./reply-mcp.js";
 import {
+  KEPT_UNSAVED_WHY,
   KEPT_WHY,
   REPLY_KEEP_MS,
   ReplyOutbox,
@@ -318,6 +319,12 @@ const refusesReplyTo = (e: ApiError): boolean => {
   );
 };
 
+const ENDS_THE_RUN_ONLY: ReadonlySet<string> = new Set([
+  "shutting_down",
+  "unbind",
+  "part_recalled",
+]);
+
 export class TaskEngine {
   readonly tasks: TaskStore;
   private readonly bs: BindStore;
@@ -333,7 +340,7 @@ export class TaskEngine {
 
   private readonly running = new Map<
     string,
-    { handle?: RunHandle; cancelled?: string; post?: AbortController }
+    { handle?: RunHandle; cancelled?: string; post?: AbortController; takenBack?: boolean }
   >();
   private readonly asked = new Set<string>();
   private readonly toldFormat = new Set<string>();
@@ -1136,9 +1143,12 @@ export class TaskEngine {
   }
 
   cancel(wakeId: string, why = "cancelled"): void {
+    const takenBack = !ENDS_THE_RUN_ONLY.has(why);
+    if (takenBack) this.dropWhere((e) => e.wake_id === wakeId && !e.posted);
     const r = this.running.get(wakeId);
     if (!r) return;
-    r.cancelled = why;
+    if (takenBack || !r.takenBack) r.cancelled = why;
+    r.takenBack ||= takenBack;
     r.post?.abort();
     r.handle?.cancel();
   }
@@ -1151,9 +1161,7 @@ export class TaskEngine {
     const forks = new Set(tasks.flatMap((t) => (t.fork_key ? [t.fork_key] : [])));
     if (conversationId) for (const k of this.tasks.forksOf(conversationId)) forks.add(k);
     for (const k of forks) this.tasks.voidFork(k);
-    const box = this.outbox();
-    for (const e of box.list())
-      if (wakes.has(e.wake_id) || e.wake?.messageId === messageId) box.remove(e.client_msg_id);
+    this.dropWhere((e) => wakes.has(e.wake_id) || e.wake.messageId === messageId);
     if (forks.size > 0) {
       try {
         this.sweepForks();
@@ -1579,8 +1587,8 @@ export class TaskEngine {
             onEvent: (ev) => {
               if (ev.type === "system" && ev.subtype === "init") {
                 const ok =
-                  versionVerdict(askRules, "stream", ev.claude_code_version) !== "unchecked" &&
-                  (!runVersion || runVersion(ev.claude_code_version));
+                  (!runVersion || runVersion(ev.claude_code_version)) &&
+                  versionVerdict(askRules, "stream", ev.claude_code_version) !== "unchecked";
                 if (ok) slot.versionPending = false;
                 else {
                   slot.cancelled ??= "host_version_changed";
@@ -2029,14 +2037,17 @@ export class TaskEngine {
     });
   }
 
+  private relays(w: TaskWake, task: TaskRow, text: string): boolean {
+    return task.lane === OWNER_COPY_LANE && w.conversationType === "group" && text.includes("@");
+  }
+
   private async ownerCopyMentions(
     w: TaskWake,
     task: TaskRow,
     slot: { post?: AbortController },
     text: string,
-  ): Promise<string[]> {
-    if (task.lane !== OWNER_COPY_LANE || w.conversationType !== "group" || !text.includes("@"))
-      return [];
+  ): Promise<{ ok: boolean; mentions: string[] }> {
+    if (!this.relays(w, task, text)) return { ok: true, mentions: [] };
     const r = await relayMentions(
       this.o.rt.api,
       w.conversationId,
@@ -2050,7 +2061,7 @@ export class TaskEngine {
       this.log.warn("owner copy: the member list could not be read; the answer names nobody", {
         wake_id: w.wakeId,
       });
-    return r.mentions;
+    return r;
   }
 
   private async postReply(
@@ -2077,6 +2088,7 @@ export class TaskEngine {
       return no;
     }
     replies.push("");
+    let entry: KeptReply | undefined;
     try {
       const m = maskSecrets(text, MASKED_ANSWER);
       if (m.count > 0) {
@@ -2093,59 +2105,123 @@ export class TaskEngine {
         });
       }
       life.update({ kind: "working", reason: "replying" });
-      const body = {
-        type: "text",
-        content:
-          w.conversationType === "group" && task.lane !== OWNER_COPY_LANE
-            ? withoutMentions(askAnswerContent(m))
-            : askAnswerContent(m),
-        mentions: await this.ownerCopyMentions(w, task, slot, askAnswerContent(m)),
-        mention_all: false,
-        reply_to: w.messageId,
+      const content = askAnswerContent(m);
+      entry = {
+        wake_id: w.wakeId,
+        task_id: task.task_id,
+        client_msg_id: newId(),
+        body: {
+          type: "text",
+          content:
+            w.conversationType === "group" && task.lane !== OWNER_COPY_LANE
+              ? withoutMentions(content)
+              : content,
+          mentions: [],
+          mention_all: false,
+          reply_to: w.messageId,
+        },
+        wake: w,
+        since: this.now(),
+        binding: b,
+        ...(this.relays(w, task, content) ? { mentions_due: true } : {}),
       };
-      let clientMsgId = newId();
+      this.putKept(entry);
       try {
-        let id: string | null;
-        try {
-          id = await this.postOnce(w, b, task, slot, body, clientMsgId);
-        } catch (first) {
-          if (!(first instanceof ApiError && first.fromServer && refusesReplyTo(first)))
-            throw first;
-          delete (body as { reply_to?: string }).reply_to;
-          clientMsgId = newId();
-          id = await this.postOnce(w, b, task, slot, body, clientMsgId);
-        }
+        const id = await this.offerKept(entry, b, task, slot);
         replies[0] = id ?? "sent";
         return { ok: true, messageId: id };
       } catch (err) {
         const cutByStop =
           slot.cancelled === "shutting_down" && !(err instanceof ApiError && err.fromServer);
         if (!cutByStop && (slot.cancelled || !serverUnreachable(err))) throw err;
-        this.log.warn("task reply kept: the server could not take it", {
+        if (this.unsaved.has(entry)) this.putKept(entry);
+        const saved = !this.unsaved.has(entry);
+        this.log.warn("the server could not take the task reply; it is offered again", {
           wake_id: w.wakeId,
+          saved_on_disk: saved,
           error: errorMessage(err),
         });
         replies[0] = "kept";
-        const entry: KeptReply = {
-          wake_id: w.wakeId,
-          task_id: task.task_id,
-          client_msg_id: clientMsgId,
-          body,
-          wake: w,
-          since: this.now(),
-          binding: b,
-        };
-        this.outbox().put(entry);
         slot.kept = this.keepPosting(entry, b, task, slot, replies);
-        return { ok: false, why: KEPT_WHY };
+        return { ok: false, why: saved ? KEPT_WHY : KEPT_UNSAVED_WHY };
       }
     } catch (err) {
       this.log.warn("task reply not sent", { wake_id: w.wakeId, error: errorMessage(err) });
+      if (entry) this.dropKept(entry);
       replies.length = 0;
       slot.cancelled ??= "post_failed";
       slot.handle?.cancel();
       return no;
     }
+  }
+
+  private async offerKept(
+    e: KeptReply,
+    b: BindingRecord,
+    task: TaskRow,
+    slot: Slot,
+    keep?: { until: number; hit?: boolean },
+  ): Promise<string | null> {
+    if (e.mentions_due) {
+      const r = await this.ownerCopyMentions(e.wake, task, slot, String(e.body.content));
+      this.amendKept(e, { body: { ...e.body, mentions: r.mentions }, mentions_due: !r.ok });
+    }
+    let id: string | null;
+    try {
+      id = await this.postOnce(e.wake, b, task, slot, e.body, e.client_msg_id, keep);
+    } catch (first) {
+      if (!(first instanceof ApiError && first.fromServer && refusesReplyTo(first))) throw first;
+      const body = { ...e.body };
+      delete body.reply_to;
+      this.amendKept(e, { body, client_msg_id: newId() });
+      id = await this.postOnce(e.wake, b, task, slot, e.body, e.client_msg_id, keep);
+    }
+    this.amendKept(e, { posted: true, body: {} });
+    return id;
+  }
+
+  private saveKept(write?: (box: ReplyOutbox) => void): boolean {
+    try {
+      const box = this.outbox();
+      for (const gone of this.undropped) {
+        box.remove(gone);
+        this.undropped.delete(gone);
+      }
+      write?.(box);
+      return true;
+    } catch (err) {
+      this.log.warn("could not write the kept answers on this computer", {
+        error: errorMessage(err),
+      });
+      return false;
+    }
+  }
+
+  private putKept(e: KeptReply): void {
+    if (this.saveKept((box) => box.put(e))) this.unsaved.delete(e);
+    else this.unsaved.add(e);
+  }
+  private readonly unsaved = new Set<KeptReply>();
+
+  private amendKept(e: KeptReply, f: Partial<KeptReply>): void {
+    const key = e.client_msg_id;
+    Object.assign(e, f);
+    if (e.posted) this.unsaved.delete(e);
+    this.saveKept((box) => box.replace(key, e));
+  }
+
+  private dropWhere(gone: (e: KeptReply) => boolean): void {
+    for (const e of this.unsaved) if (gone(e)) this.unsaved.delete(e);
+    this.undropped.add(gone);
+    this.saveKept();
+  }
+  private dropKept(e: KeptReply): void {
+    this.dropWhere((x) => x.client_msg_id === e.client_msg_id);
+  }
+  private readonly undropped = new Set<(e: KeptReply) => boolean>();
+
+  deliveryClosed(wakeId: string): void {
+    this.dropWhere((e) => !!e.posted && e.wake_id === wakeId);
   }
 
   async postOnce(
@@ -2217,7 +2293,21 @@ export class TaskEngine {
   }
 
   private outbox(): ReplyOutbox {
-    return new ReplyOutbox(this.o.rt.store);
+    return new ReplyOutbox(this.o.rt.store, this.now, (key) =>
+      this.log.warn("the kept answers on this computer were damaged: set aside for a day", { key }),
+    );
+  }
+
+  private replyKeepMs(): number {
+    return this.o.replyKeepMs ?? REPLY_KEEP_MS;
+  }
+
+  private sweepDamagedKept(): void {
+    try {
+      this.outbox().sweepDamaged(this.replyKeepMs());
+    } catch (err) {
+      this.log.debug("could not sweep the damaged kept answers yet", { error: errorMessage(err) });
+    }
   }
 
   private async keepPosting(
@@ -2227,22 +2317,24 @@ export class TaskEngine {
     slot: Slot,
     replies?: string[],
   ): Promise<KeptResult> {
-    const box = this.outbox();
-    const keep = { until: e.since + (this.o.replyKeepMs ?? REPLY_KEEP_MS), hit: false };
+    const keep = { until: e.since + this.replyKeepMs(), hit: false };
     const givenUp = (): KeptResult => {
-      box.remove(e.client_msg_id);
+      this.dropKept(e);
       this.log.warn("task reply given up: the server could not take it in time", {
         wake_id: e.wake_id,
       });
       return "given_up";
     };
+    const held = (): boolean =>
+      !slot.takenBack && (this.stopping || slot.cancelled === "shutting_down");
     for (let wait = 1000; ; wait = Math.min(wait * 2, 30_000)) {
-      if (this.stopping || slot.cancelled === "shutting_down") return "held";
+      if (held()) return "held";
       if (slot.cancelled) {
-        box.remove(e.client_msg_id);
+        this.dropKept(e);
         return "stopped";
       }
       if (this.now() >= keep.until) return givenUp();
+      if (this.unsaved.has(e)) this.putKept(e);
       const lastWait = keep.until - this.now() < wait;
       await new Promise<void>((r) => {
         const sig = this.keepWake.signal;
@@ -2257,16 +2349,15 @@ export class TaskEngine {
       if (this.stopping || slot.cancelled) continue;
       if (lastWait) return givenUp();
       try {
-        const id = await this.postOnce(e.wake, b, task, slot, e.body, e.client_msg_id, keep);
-        box.remove(e.client_msg_id);
+        const id = await this.offerKept(e, b, task, slot, keep);
         if (replies) replies[0] = id ?? "sent";
         this.log.info("task reply posted after the server came back", { wake_id: e.wake_id });
         return "posted";
       } catch (err) {
         if (keep.hit) return givenUp();
-        if (this.stopping || slot.cancelled === "shutting_down") return "held";
+        if (held()) return "held";
         if (slot.cancelled || !serverUnreachable(err)) {
-          box.remove(e.client_msg_id);
+          this.dropKept(e);
           this.log.warn("task reply not sent", { wake_id: e.wake_id, error: errorMessage(err) });
           return slot.cancelled ? "stopped" : "given_up";
         }
@@ -2275,10 +2366,16 @@ export class TaskEngine {
   }
 
   private resumeKept(): void {
+    this.sweepDamagedKept();
     for (const e of this.outbox().list()) {
       const task = this.tasks.get(e.task_id);
       if (!e.binding || !task || this.resumed.has(e.wake_id)) {
-        if (!this.resumed.has(e.wake_id)) this.outbox().remove(e.client_msg_id);
+        if (!this.resumed.has(e.wake_id)) this.dropKept(e);
+        continue;
+      }
+      if (e.posted) {
+        this.resumed.set(e.wake_id, Promise.resolve("posted"));
+        if (this.now() - e.since >= this.replyKeepMs()) this.dropKept(e);
         continue;
       }
       const slot: Slot = {};
@@ -2396,6 +2493,7 @@ export class TaskEngine {
     "Interrupted: Baoboo restarted while working on this. It may have done part of it, and it was not run again. Ask again if you still need it.";
 
   sweepForks(): number {
+    this.sweepDamagedKept();
     const b = this.o.binding();
     const store = this.o.grants();
     const view = store?.read();
@@ -2608,10 +2706,16 @@ export class TaskEngine {
     }
   }
 
+  stopChecks(): void {
+    this.o.levels?.stop?.();
+  }
+
   async stop(): Promise<void> {
     this.stopping = true;
+    for (const e of [...this.unsaved]) this.putKept(e);
+    if (this.undropped.size > 0) this.saveKept();
     this.keepWake.abort();
-    this.o.levels?.stop?.();
+    this.stopChecks();
     for (const [id] of this.running) this.cancel(id, "shutting_down");
     if (this.ownReplyHost) await this.replyHost.stop();
   }

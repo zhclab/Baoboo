@@ -57,3 +57,4 @@ export * from "./friend-limit.js";
 export * from "./friends-verdict.js";
 export * from "./attachment-line.js";
 export * from "./me-changed.js";
+export * from "./onecmd.js";

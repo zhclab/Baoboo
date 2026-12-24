@@ -38,7 +38,9 @@ describe("baoboo help in the stage-1 build", () => {
 
   it("#7: names Claude Code only, and no word a person should not read", async () => {
     const text = await help();
-    expect(text).toContain("Pair this computer. Baoboo also tries to add its tools to Claude Code");
+    expect(text).toContain(
+      "Connect this computer. Baoboo also tries to add its tools to Claude Code",
+    );
     expect(text).toContain("also sets up Claude Code\n");
     expect(text).not.toMatch(/Codex/);
     expect(usage()).not.toMatch(/\b(daemon|wake|woken|roster|bind)\b/i);

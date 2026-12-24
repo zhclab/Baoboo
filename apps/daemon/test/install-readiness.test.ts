@@ -210,7 +210,9 @@ it("every evidence/mode/token/attempt/service/terminal choice has one matching o
                 expect(selection.sentence).toContain(restartRequirements[service]![1]);
               }
               if (restartRequirement && code === 4 && observed.reason === "migration")
-                expect(selection.sentence).toContain("Baoboo's update has the data lock.");
+                expect(selection.sentence).toContain(
+                  "Baoboo is still updating and isn't answering yet.",
+                );
               if (action === "run --stop" && token)
                 expect(selection.continuation).toBe(
                   "Once the other copy has stopped, paste the install command from the Baoboo page again.",
@@ -412,7 +414,7 @@ it.each([
     "failed",
     "no_screen",
     "status --ready --expect 0.3.1",
-    "Baoboo's update has the data lock. The background program has not answered.",
+    "Baoboo is still updating and isn't answering yet. Give it a moment, then check again.",
   ],
   [
     HELD,

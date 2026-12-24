@@ -39,7 +39,7 @@ export class LockUnsupportedError extends Error {
   ) {
     super(
       why === "not_writable"
-        ? `Baoboo can't use its lock file ${kernelFile(file)}: you can't change it or its folder, so Baoboo can't stop two copies of itself from running at once. It was probably made by another user (for example a \`sudo baoboo\` run) or restored from a backup. To give it back to you, run this (your computer asks for your password), then start Baoboo again:\n  sudo chown -R "$(whoami)" ${q(path.dirname(file))}`
+        ? `Baoboo can't use its lock file ${kernelFile(file)}: you can't change it or its folder, so Baoboo can't stop two copies of itself from running at once. It was probably made by another user (for example by running Baoboo with sudo) or restored from a backup. To give it back to you, run this (your computer asks for your password), then start Baoboo again:\n  sudo chown -R "$(whoami)" ${q(path.dirname(file))}`
         : why === "not_database"
           ? `Baoboo's lock file ${kernelFile(file)} is damaged (it is not a file Baoboo made) and Baoboo could not replace it. To stop Baoboo and delete that file, run these, then start Baoboo again (it makes a new one):\n  baoboo run --stop\n  rm -f ${q(kernelFile(file))}`
           : `Baoboo can't lock files in ${path.dirname(file)}: this disk does not support it (a network or FAT volume?). Keep Baoboo's data folder (BAOBOO_HOME) on a local disk.`,

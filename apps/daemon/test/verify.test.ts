@@ -235,7 +235,7 @@ describe("scratch: a permission card of a resumed owner turn", () => {
       false,
     );
   });
-  it("review gap: an answer signed before the card existed is refused", () => {
+  it("an answer signed before the card existed is refused", () => {
     expect(
       answer({
         signature: sig("req-1", new Date(NOW - 10 * 60_000).toISOString()),

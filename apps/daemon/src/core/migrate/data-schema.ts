@@ -353,17 +353,18 @@ function settingsForRestore(
   live: { doc: Row; rows: Row[] },
   version: number,
   plan: SchemaPlan,
-): { text: string; keep: Row[]; gone: string[] } {
+): { text: string; keep: Row[]; gone: string[]; away: string[] } {
   const hops = forwardPath(version, plan.current, plan.forward);
   const dropRow = hops.flatMap((h) => h.rowFieldsAdded ?? []);
   const dropTop = hops.flatMap((h) => h.topFieldsAdded ?? []);
   const keep: Row[] = [];
   const gone: string[] = [];
+  const away: string[] = [];
   const agents: Row[] = [];
   for (const row of rowsOf(backupText, "The backup's settings")) {
     const now = live.rows.find((l) => sameAi(l, row));
-    if (!now || now.desired === "stopped") {
-      gone.push(labelOf(row));
+    if (!now || now.desired === "stopped" || now.desired === "away") {
+      (now?.desired === "away" ? away : gone).push(labelOf(row));
       continue;
     }
     keep.push(row);
@@ -374,7 +375,7 @@ function settingsForRestore(
     agents,
   };
   const same = isDeepStrictEqual(doc, YAML.parse(backupText));
-  return { text: same ? backupText : YAML.stringify(doc), keep, gone };
+  return { text: same ? backupText : YAML.stringify(doc), keep, gone, away };
 }
 
 const kvRows = (db: Database.Database): Array<{ key: string; value: string }> => {
@@ -407,18 +408,25 @@ const liveRows = (live: Database.Database | undefined, table: string): Row[] =>
 
 function settleWaitingWork(db: Database.Database, live: Database.Database | undefined): void {
   for (const [table, fields] of [
-    ["bind_held", ["state", "request_id"]],
-    ["bind_relay", ["state", "error"]],
+    [
+      "bind_held",
+      ["state", "request_id", "text", "file_path", "detail", "mentions", "content_sha"],
+    ],
+    ["bind_relay", ["state", "error", "text"]],
   ] as const) {
     if (!hasTable(db, table)) continue;
+    const have = columnsOf(db, table).filter((c) => (fields as readonly string[]).includes(c));
     const today = new Map(liveRows(live, table).map((r) => [r.id, r]));
     for (const { id } of db.prepare(`SELECT id FROM ${table}`).all() as Array<{ id: string }>) {
       const now = today.get(id);
       if (!now) db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
-      else
-        db.prepare(
-          `UPDATE ${table} SET ${fields.map((f) => `${f} = ?`).join(", ")} WHERE id = ?`,
-        ).run(...fields.map((f) => now[f] as string | null), id);
+      else {
+        const set = have.filter((f) => f in now);
+        db.prepare(`UPDATE ${table} SET ${set.map((f) => `${f} = ?`).join(", ")} WHERE id = ?`).run(
+          ...set.map((f) => now[f] as string | null),
+          id,
+        );
+      }
     }
   }
   for (const table of ["bind_delivery", "bind_nonce"]) {
@@ -450,6 +458,7 @@ function applyLiveAccess(stagedStore: string, liveStore: string): void {
     : undefined;
   const db = new Database(stagedStore, { fileMustExist: true });
   try {
+    db.pragma("secure_delete = ON");
     live?.pragma("busy_timeout = 5000");
     const today = live ? kvRows(live) : [];
     const before = kvRows(db);
@@ -773,7 +782,7 @@ async function prepare(
     entries.push({ staged: name, target, sha256: hashOf(file), mode });
   };
 
-  const { text, keep, gone } = settingsForRestore(
+  const { text, keep, gone, away } = settingsForRestore(
     fs.readFileSync(path.join(dir, "config.yaml"), "utf8"),
     live,
     version,
@@ -811,7 +820,7 @@ async function prepare(
   fsyncPath(staging);
 
   const added = live.rows.filter((l) => !keep.some((k) => sameAi(k, l))).map(labelOf);
-  const notBack = added.filter((a) => !gone.includes(a));
+  const notBack = added.filter((a) => !gone.includes(a) && !away.includes(a));
   const said = [
     `Baoboo's data on this computer is back to ${releaseWords(version)}. Restored from the backup:`,
     ...restored.map((a) => `  - the messages and records of ${formatBaobooId(a)}`),
@@ -822,6 +831,10 @@ async function prepare(
     "  - who can use your AIs: today's list stays in force, so nobody you took off gets access back",
     ...gone.map(
       (a) => `  - ${formatBaobooId(a)}: you removed or stopped it after this backup was made`,
+    ),
+    ...away.map(
+      (a) =>
+        `  - ${formatBaobooId(a)}: it was stopped here while its owner was signed out; to use it here again, sign in to the Baoboo app, open it in My AIs, choose Settings, then Connect another computer`,
     ),
     ...notBack.map(
       (a) =>
@@ -882,8 +895,8 @@ export function purgeAiFromBackups(home: string, device: string): string[] {
   let names: string[];
   try {
     names = fs.readdirSync(root);
-  } catch {
-    return [];
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? [] : [root];
   }
   const failed: string[] = [];
   for (const name of names) {

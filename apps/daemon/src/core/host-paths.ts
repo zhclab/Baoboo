@@ -72,6 +72,8 @@ export function setHostContext(ctx: HostContext | undefined): void {
 
 export const userHome = (ctx: HostContext = hostContext()): string => ctx.home;
 
+export const HOME_PATH_MARKER = "~";
+
 export const accountHome = (ctx: HostContext = hostContext()): string | undefined =>
   ctx.accountHome;
 

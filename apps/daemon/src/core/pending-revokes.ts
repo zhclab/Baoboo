@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { WORK_FOLDERS_STAY, deleteDataCommand } from "../commands/app-entry.js";
 import { localDay, localStamp } from "./local-time.js";
 import { HomeChangedError } from "./home-changed.js";
 import fs from "node:fs";
@@ -341,7 +342,7 @@ export function finalRevokeLine(reason: string): string {
     case "key_lost":
       return "This computer's key for this AI is missing or damaged, so this computer could not tell Baoboo itself. Remove this computer under it in the Baoboo app.";
     case "account_deleted":
-      return "The Baoboo account that owned this AI is deleted. Copies of its chats are still saved on this computer. To remove them, run: baoboo uninstall --delete-keys.";
+      return `The Baoboo account that owned this AI is deleted. Copies of its chats are still saved on this computer. ${WORK_FOLDERS_STAY} To remove the rest, run: ${deleteDataCommand()}.`;
     case "account_banned":
       return "The Baoboo account that owns this AI is banned, so this computer cannot remove itself. If the ban is lifted, remove this computer under it in the Baoboo app.";
     default:

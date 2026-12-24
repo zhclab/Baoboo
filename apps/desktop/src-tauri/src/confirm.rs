@@ -71,7 +71,7 @@ pub fn clean_name(name: &str) -> String {
     }
 }
 
-pub const PAIR_TITLE: &str = "Add an AI agent to this computer";
+pub const PAIR_TITLE: &str = "Add an AI to this computer";
 pub const PAIR_OK: &str = "Add AI";
 pub const PAIR_CANCEL: &str = "Cancel";
 

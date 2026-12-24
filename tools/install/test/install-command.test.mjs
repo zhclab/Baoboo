@@ -9,7 +9,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { make } from "../make-install-files.mjs";
-import { safeBake, safeEnv, safePath } from "./host-safe.mjs";
+import { safeBake, safeEnv, safePath, signStandIn } from "./host-safe.mjs";
 import { rawPublicKey } from "../../../apps/daemon/scripts/lib/release-sign.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +23,7 @@ const other = crypto.generateKeyPairSync("ed25519").privateKey;
 const KEYS = [rawPublicKey(key)];
 const LIMIT_MS = 45_000;
 const PAIRING = "PAIR-0123-4567-89AB-CDEF-GHJK-MNPQ-RS";
+const ONE = "ONE-" + PAIRING.slice(5);
 const PLANTED = "PAIR-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZ";
 const E17 =
   "Baoboo couldn't start this install. If another install is running, wait for it to finish. Otherwise check that you can write to";
@@ -56,7 +57,7 @@ function standInApp(dir, version) {
     { mode: 0o755 },
   );
   fs.writeFileSync(path.join(app, "Contents/Resources/sidecar/main.mjs"), "// stand-in\n");
-  return app;
+  return signStandIn(app);
 }
 
 function release(version) {
@@ -66,6 +67,7 @@ function release(version) {
     out,
     version,
     base: "http://127.0.0.1:1",
+    mode: "rehearsal",
     app: standInApp(dir, version),
     arch: "universal",
     signingKey: key,
@@ -130,6 +132,8 @@ function command(home, o) {
     SHELL: "/bin/zsh",
     PAIR_TOKEN: PLANTED,
     ...(token === null ? {} : { BAOBOO_PAIR_TOKEN: token }),
+    ...(o.agent ? { BAOBOO_AGENT: "1" } : {}),
+    ...o.hostHints,
     TMPDIR: fs.mkdtempSync(path.join(root, "tmp-")),
   };
   return { cmd, env };
@@ -231,7 +235,7 @@ describe.skipIf(process.platform !== "darwin")(
         const r = install(home, { piped });
         expect(r.code, r.out).toBe(0);
         expect(lines(r.out)).toEqual([
-          "Installing Baoboo ... done.",
+          "Installing Baoboo (this can take a few minutes) ... done.",
           "When Baoboo asks you to type a baoboo command, do it in a new Terminal window (press Command-N): this window doesn't know the command yet.",
         ]);
         expect(nodeLog(home)).toBe(
@@ -319,23 +323,96 @@ describe.skipIf(process.platform !== "darwin")(
       }
     });
 
-    it("a token without a terminal installs, starts nothing and says where to paste the command", () => {
+    it("a redirected PAIR line gives the Terminal next step, never starting unattended setup", () => {
       const home = newHome();
       const r = install(home, { tty: false });
       expect(r.timedOut).toBe(false);
       expect(r.code, r.out).toBe(0);
       expect(nodeLog(home)).toBe("");
-      expect(lines(r.out).at(-1)).toBe(
+      expect(lines(r.out)).toContain(
         "To connect, open Terminal, paste the command from the Baoboo page there and press Return.",
       );
+      expect(r.out).not.toContain("BAOBOO_STEP");
       expect(r.out).not.toContain("PAIR-");
+      expect([...filesWith(home, PAIRING), ...filesWith(home, PLANTED)]).toEqual([]);
+    });
+
+    it("BAOBOO_AGENT=1 on an ordinary PAIR does not change the verified Terminal handoff", () => {
+      const home = newHome();
+      const r = install(home, { agent: true });
+      expect(r.code, r.out).toBe(0);
+      expect(nodeLog(home)).toBe(
+        `1.2.3|${appMain(home)} setup --token-from-env|token=${PAIRING}|env=0\n`,
+      );
+      expect(r.out).not.toContain("BAOBOO_STEP");
+      expect(rawNodeLog(home)).not.toContain("BAOBOO_AGENT");
+      expect([...filesWith(home, PAIRING), ...filesWith(home, PLANTED)]).toEqual([]);
+    });
+
+    it("no key and no terminal: nothing changes (no agent run, no setup)", () => {
+      const home = newHome();
+      const r = install(home, { tty: false, token: null });
+      expect(r.code, r.out).toBe(0);
+      expect(nodeLog(home)).not.toContain("--agent");
+      expect(r.out).not.toContain("BAOBOO_STEP");
+    });
+
+    const CLAUDE = { CLAUDE_CODE_SESSION_ID: "fixture-session" };
+    const NOT_FINISHED =
+      "BAOBOO_STEP install fail not_finished Baoboo is not connected yet. The lines above say what is missing: do it if you can, otherwise read it to the owner. Then run the same line again.";
+    const setups = (home) =>
+      nodeLog(home)
+        .split("\n")
+        .filter((l) => l.includes(" setup "));
+
+    it("ONECMD: the one line Claude runs installs Baoboo and starts setup for Claude, with no terminal; run again it goes on", () => {
+      const home = newHome();
+      for (const time of ["first", "again"]) {
+        const r = install(home, { tty: false, token: ONE, hostHints: CLAUDE });
+        expect(r.timedOut).toBe(false);
+        expect(r.code, `${time}: ${r.out}`).toBe(0);
+        expect(lines(r.out).filter((l) => l.startsWith("BAOBOO_STEP"))).toEqual([
+          "BAOBOO_STEP install ok installed Baoboo is installed on this Mac.",
+        ]);
+        expect(r.out).not.toContain("Terminal");
+        expect(r.out).not.toContain(ONE);
+      }
+      const started = `1.2.3|${appMain(home)} setup --agent --token-from-env|token=${ONE}|env=0`;
+      expect(setups(home)).toEqual([started, started]);
+      expect(filesWith(home, ONE.slice(4))).toEqual([]);
+    });
+
+    it("ONECMD: the one line pasted into Terminal installs nothing", () => {
+      const home = newHome();
+      const r = install(home, { token: ONE });
+      expect(r.code, r.out).toBe(4);
+      expect(r.out).toContain("This line is for Claude, so nothing was installed.");
+      expect(r.out).not.toContain(ONE);
+      expect(fs.readdirSync(home)).toEqual([]);
+    });
+
+    it("ONECMD: an install that stops tells Claude the next step in one machine line", () => {
+      const home = newHome();
+      const r = install(home, {
+        tty: false,
+        token: ONE,
+        hostHints: CLAUDE,
+        keys: [rawPublicKey(other)],
+      });
+      expect(r.code, r.out).toBe(1);
+      expect(r.out).toContain(CHECK_FAILED);
+      expect(lines(r.out).at(-1)).toBe(NOT_FINISHED);
+      expect(setups(home)).toEqual([]);
     });
 
     it("a download that fails says so plainly, with the next step; nothing is installed", () => {
       const home = newHome();
       const r = install(home, { base: "http://127.0.0.1:1" });
       expect(r.code, r.out).toBe(1);
-      expect(lines(r.out).slice(0, 2)).toEqual(["Installing Baoboo ...", NO_DOWNLOAD]);
+      expect(lines(r.out).slice(0, 2)).toEqual([
+        "Installing Baoboo (this can take a few minutes) ...",
+        NO_DOWNLOAD,
+      ]);
       expect(r.out).toContain("(For a helper: Baoboo couldn't download the file list.");
       expect(fs.existsSync(path.join(home, "Applications/Baoboo.app"))).toBe(false);
       expect(fs.existsSync(lockDir(home))).toBe(false);

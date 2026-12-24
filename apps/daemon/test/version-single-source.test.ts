@@ -34,12 +34,25 @@ const OTHER_PROGRAMS: Record<string, string[]> = {
     "2.1.346",
     "2.1.347",
     "2.1.352",
+    "2.1.353",
+    "2.1.354",
+    "2.1.355",
+    "2.1.356",
+    "2.1.357",
+    "2.1.358",
   ],
   "apps/daemon/src/session-bind/conformance.ts": ["2.1.325"],
   "apps/daemon/src/mcp/channel-measured.ts": ["2.1.325"],
   "apps/daemon/src/tasks/agy-task.ts": ["1.5.10"],
   "apps/daemon/src/tasks/hermes-task.ts": ["0.20.2"],
-  "apps/daemon/src/tasks/fork-point.ts": ["2.1.325", "2.1.330", "0.167.1"],
+  "apps/daemon/src/tasks/fork-point.ts": [
+    "2.1.325",
+    "2.1.330",
+    "2.1.354",
+    "2.1.357",
+    "2.1.358",
+    "0.167.1",
+  ],
 };
 
 function sourceFiles(dir: string): string[] {

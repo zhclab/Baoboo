@@ -16,7 +16,11 @@ const ID = /^[0-9a-f-]{36}$/;
 
 export function askForkIdsOf(agentDir: string): { ids: string[]; unreadable: boolean } {
   const file = path.join(agentDir, "store.db");
-  if (!fs.existsSync(file)) return { ids: [], unreadable: false };
+  try {
+    fs.lstatSync(file);
+  } catch (e) {
+    return { ids: [], unreadable: (e as NodeJS.ErrnoException).code !== "ENOENT" };
+  }
   let db: Database.Database | undefined;
   try {
     db = new Database(file, { readonly: true, fileMustExist: true });
@@ -56,9 +60,21 @@ export function purgeAskForks(claudeDir: string, ids: readonly string[]): string
   return ids.filter((id) => !purgeForkIn(claudeDir, id, undefined));
 }
 
-export function removeAskForksFolder(claudeDir: string): void {
-  for (const f of [ASK_FORKS_FOLDER, FRIEND_RUNS_FOLDER])
-    fs.rmSync(path.join(claudeDir, "projects", f), { recursive: true, force: true });
+export function removeAskForksFolder(claudeDir: string): string[] {
+  return removeFolders(
+    [ASK_FORKS_FOLDER, FRIEND_RUNS_FOLDER].map((f) => path.join(claudeDir, "projects", f)),
+  );
+}
+
+export function removeFolders(dirs: readonly string[]): string[] {
+  return dirs.filter((dir) => {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return false;
+    } catch {
+      return true;
+    }
+  });
 }
 
 export function removeCliHomes(workspacesRoot: string, handle: string, deviceId: string): string[] {
@@ -157,4 +173,30 @@ export function removeHomeStateFiles(files: readonly string[]): string[] {
       failed.push(f);
     }
   return failed;
+}
+
+export function finishDelete(root: string): { path: string; code: string } | undefined {
+  const failed = (e: unknown) => {
+    const code = (e as NodeJS.ErrnoException).code ?? (e as Error).message;
+    return code === "ENOENT" ? undefined : { path: root, code };
+  };
+  try {
+    if (!fs.lstatSync(root).isDirectory()) fs.unlinkSync(root);
+    else {
+      for (const n of fs.readdirSync(root).sort()) {
+        const stuck = finishDelete(path.join(root, n));
+        if (!stuck) continue;
+        try {
+          fs.accessSync(root, fs.constants.W_OK);
+        } catch {
+          return { path: root, code: stuck.code };
+        }
+        return stuck;
+      }
+      fs.rmdirSync(root);
+    }
+  } catch (e) {
+    return failed(e);
+  }
+  return undefined;
 }

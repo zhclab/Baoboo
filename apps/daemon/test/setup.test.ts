@@ -31,7 +31,7 @@ function fake(h: string, over: Partial<SetupDeps> = {}) {
     pair: async (o) => {
       log.push("pair");
       new ConfigStore(h).upsertAgent(AGENT, "https://api.heybaoboo.com");
-      o.out("Pairing code: ABCD-EFGH");
+      o.out("Connect code: ABCD-EFGH");
       o.onCode({ code: "ABCD-EFGH" });
     },
     openUrl: (u) => void log.push(`open ${u}`),
@@ -73,7 +73,7 @@ describe("baoboo setup", () => {
     expect(log).not.toContain("pair");
     expect(log).toEqual(["connect claude-code", "connect codex", "service", "friends"]);
   });
-  it("--no-service and --no-connect opt out; non-macOS never installs a login service", async () => {
+  it("--no-service and --no-connect opt out; where there is no login service, the next step is `baoboo run`", async () => {
     const h = home();
     new ConfigStore(h).upsertAgent(AGENT);
     const a = fake(h);
@@ -86,10 +86,13 @@ describe("baoboo setup", () => {
       out: () => undefined,
     });
     expect(a.log).toEqual(["friends"]);
-    const b = fake(h, { platform: "linux", ready: async () => NO_REPLY });
+    const b = fake(h, {
+      platform: "linux",
+      ready: async () => NO_REPLY,
+      service: async () => ({ code: 1, changed: false, reason: "unsupported" }),
+    });
     const out: string[] = [];
     await setupCommand({ home: h, deps: b.deps, env: {}, out: (l) => out.push(l) });
-    expect(b.log).not.toContain("service");
     expect(out.at(-1)).toBe("Baoboo is not running in the background. Next, run:\n  baoboo run");
     expect(out.join("\n")).not.toMatch(/(^|\n)Done\.|baoboo service install/);
   });

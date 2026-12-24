@@ -41,7 +41,13 @@ import { pairCommand, pairStartCommand } from "./pair.js";
 import { shellQuoted } from "./app-entry.js";
 import { waitPhrase, cliErrorText, isCertificateRefusal } from "../core/cli-error.js";
 import { hostsFound, hostTitle, registerTools } from "./tools.js";
-import { SERVICE_ONLINE, installLoginService, rememberServiceChoice } from "./service.js";
+import {
+  SERVICE_ONLINE,
+  installLoginService,
+  installedServicePath,
+  rememberServiceChoice,
+  type ServiceDeps,
+} from "./service.js";
 import { confirmFriendsWithDialog, ownerConfirmChannel } from "./roster.js";
 import { shownCommands } from "./app-entry.js";
 import {
@@ -53,8 +59,8 @@ import {
 import { hostContext } from "../core/host-paths.js";
 import { claudeConfigDir } from "../core/host-config.js";
 import path from "node:path";
-import { preAllowSetupTools, type PreAllowResult } from "./preallow.js";
-import { projectHoldNote } from "../session-bind/bind-tools.js";
+import { preAllowSetupTools, PRE_ALLOWED_TOOLS, type PreAllowResult } from "./preallow.js";
+import { projectHoldCode, projectHoldNote } from "../session-bind/bind-tools.js";
 import { macFolderNote } from "../tasks/mac-folder-note.js";
 import { askHoldAt } from "../tasks/ask-claude.js";
 import { versionInfo } from "../version.js";
@@ -68,7 +74,12 @@ import {
   type ServiceRefusal,
   type SetupMode,
 } from "./install-readiness.js";
-import { claudeProgramPath, rememberClaudeBin, resolveClaudeProgram } from "./claude-bin.js";
+import {
+  backgroundGaps,
+  claudeProgramPath,
+  rememberClaudeBin,
+  resolveClaudeProgram,
+} from "./claude-bin.js";
 
 export function approvalUrl(
   server: string,
@@ -101,7 +112,9 @@ export interface SetupDeps {
   service(
     sub: "install",
     o: { home: string; agent?: string },
-  ): Promise<number | { code: number; changed: boolean; reason?: ServiceRefusal }>;
+  ): Promise<
+    number | { code: number; changed: boolean; reason?: ServiceRefusal; say?: readonly string[] }
+  >;
   confirmFriends(
     agent: AgentConfig,
     home: string,
@@ -109,18 +122,24 @@ export interface SetupDeps {
   nodeVersion: string;
   platform: NodeJS.Platform;
   preAllow?(home: string): PreAllowResult;
+  preAllowFile?(): string;
   openClaudeSessions?(home: string): OpenSession[] | undefined;
   projectNote?(cwd: string, home: string): string | undefined;
+  projectHold?(cwd: string, home: string): string | undefined;
   claudeRuns?(agent: Pick<AgentConfig, "cli_bin">): Promise<boolean>;
   claudeProgramFound?(agent: Pick<AgentConfig, "cli_bin">): boolean;
   claudeLogin?(agent: AgentConfig, home: string): Promise<LoginState>;
   deviceAccepted?(agent: AgentConfig, home: string): Promise<"yes" | "no" | "unknown">;
   ready?(home: string, o: { wait: boolean }): Promise<ReadinessObservation>;
   beforeService?(home: string): Promise<ReadinessObservation>;
+  backgroundGaps?(home: string): Array<{ why: string }>;
 }
 
 export const PRE_ALLOW_LINE =
   "Step 2 of 4: Claude Code can now use Baoboo. Sharing still waits for you to confirm it in the Baoboo app.";
+
+export const preAllowNote = (file: string): string =>
+  `  So it need not ask first, these rules are now in ${file}: ${PRE_ALLOWED_TOOLS.join(", ")}. Uninstalling Baoboo takes them out again:\n    baoboo uninstall`;
 
 export const PAIR_TOKEN_ENV = "BAOBOO_PAIR_TOKEN";
 export function takePairToken(env: NodeJS.ProcessEnv = process.env): string | undefined {
@@ -132,8 +151,8 @@ export function takePairToken(env: NodeJS.ProcessEnv = process.env): string | un
 export function pairingWait(e: unknown): string {
   const wait = waitPhrase((e as { retryAfterMs?: number }).retryAfterMs);
   return wait
-    ? `Too many pairing tries. Wait ${wait}, then try again.`
-    : "Too many pairing tries. Wait a little, then try again.";
+    ? `Too many connect tries. Wait ${wait}, then try again.`
+    : "Too many connect tries. Wait a little, then try again.";
 }
 
 export function tokenPairingFailed(e: unknown): string {
@@ -180,28 +199,35 @@ const claudeTried = (
 export const CODEX_NEXT_UPDATE =
   "Codex is for your own use in this release. To let friends ask an AI, use Claude Code on a Mac.";
 
-const installService = async (
+export const installService = async (
   home: string,
-): Promise<{ code: number; changed: boolean; reason?: ServiceRefusal }> => {
+  at: { deps?: ServiceDeps; env?: NodeJS.ProcessEnv; argv1?: string } = {},
+): Promise<{ code: number; changed: boolean; reason?: ServiceRefusal; say: string[] }> => {
   let reason: ServiceRefusal | undefined;
+  const say: string[] = [];
   const r = await installLoginService({
+    ...at,
     home,
     out: () => undefined,
+    notice: (l) => say.push(l),
     refusal: (why) => {
       reason = why;
     },
   });
   return {
     code: SERVICE_ONLINE.includes(r) ? 0 : 1,
-    changed: r !== "already" && r !== "declined",
+    changed: r !== "already" && r !== "declined" && r !== "unsupported",
     ...(reason ? { reason } : {}),
+    say,
   };
 };
 
 export function realSetupDeps(env: NodeJS.ProcessEnv = process.env): SetupDeps {
+  const claudeSettings = (): string =>
+    path.join(claudeConfigDir(env, homeOfEnv(env) ?? hostContext().home), "settings.json");
   return {
-    pair: (o) =>
-      o.token
+    pair: (o) => {
+      return o.token
         ? pairCommand({
             home: o.home,
             token: o.token,
@@ -215,7 +241,8 @@ export function realSetupDeps(env: NodeJS.ProcessEnv = process.env): SetupDeps {
             out: o.out,
             onCode: o.onCode,
             env,
-          }),
+          });
+    },
     openUrl: (url) => {
       if (env.BAOBOO_NO_OPEN === "1" || env.SSH_CONNECTION || env.SSH_TTY) return false;
       const oc = openUrlCommand(url);
@@ -272,6 +299,12 @@ export function realSetupDeps(env: NodeJS.ProcessEnv = process.env): SetupDeps {
       return realClaudeLogin(env, bin, dir);
     },
     service: (_sub, o) => installService(o.home),
+    backgroundGaps: (home) =>
+      backgroundGaps(
+        new ConfigStore(home).load().agents,
+        env,
+        installedServicePath(undefined, env),
+      ),
     ready: async (home, o) => {
       const { observeReadiness } = await import("./status-ready.js");
       return waitForReadiness({
@@ -301,13 +334,16 @@ export function realSetupDeps(env: NodeJS.ProcessEnv = process.env): SetupDeps {
     },
     nodeVersion: process.versions.node,
     platform: process.platform,
-    preAllow: (home) =>
-      preAllowSetupTools(
-        home,
-        path.join(claudeConfigDir(env, homeOfEnv(env) ?? hostContext().home), "settings.json"),
-      ),
+    preAllow: (home) => preAllowSetupTools(home, claudeSettings()),
+    preAllowFile: claudeSettings,
     projectNote: (cwd, home) =>
       projectHoldNote(
+        "claude-code",
+        cwd,
+        askHoldAt({ dataDir: home, agentDir: path.join(home, "agents") }),
+      ),
+    projectHold: (cwd, home) =>
+      projectHoldCode(
         "claude-code",
         cwd,
         askHoldAt({ dataDir: home, agentDir: path.join(home, "agents") }),
@@ -364,8 +400,8 @@ export async function setupCommand(o: {
   if (cfg.agents.length === 0 || add) {
     step(
       cfg.agents.length === 0
-        ? "Step 1 of 4: pair this computer with your AI."
-        : `Step 1 of 4: pair one more AI with this computer (already here: ${cfg.agents.map((a) => `Baoboo ID ${formatBaobooId(a.handle)}`).join(", ")}).`,
+        ? "Step 1 of 4: connect this computer to your AI."
+        : `Step 1 of 4: connect one more AI to this computer (already here: ${cfg.agents.map((a) => `Baoboo ID ${formatBaobooId(a.handle)}`).join(", ")}).`,
     );
     try {
       await d.pair({
@@ -385,7 +421,7 @@ export async function setupCommand(o: {
               out(`If the page doesn't open, open ${url} (the code is already filled in). ${tail}`);
           } else
             out(
-              "Open /pair in the Baoboo web app for this server. If you don't know its web address, ask the server operator. Enter the pairing code and compare the check code before approving.",
+              "Open /pair in the Baoboo web app for this server. If you don't know its web address, ask the server operator. Enter the connect code and compare the check code before approving.",
             );
         },
       });
@@ -416,7 +452,7 @@ export async function setupCommand(o: {
       )
         out(said);
       else {
-        out(`Pairing didn't finish. Details: ${said}`);
+        out(`Connecting didn't finish. Details: ${said}`);
         out("To get a new code, run your original setup command with the same options.");
       }
       return SETUP_SAID_NEXT_STEP_EXIT;
@@ -438,7 +474,7 @@ export async function setupCommand(o: {
     if (ok.length === 0) return SETUP_SAID_NEXT_STEP_EXIT;
     refusedHere = refused;
     out(
-      `Step 1 of 4: already paired (${ok.map((a) => `Baoboo ID ${formatBaobooId(a.handle)}`).join(", ")}). To add another AI, run:\n  ${CLI.setup} --add`,
+      `Step 1 of 4: already connected (${ok.map((a) => `Baoboo ID ${formatBaobooId(a.handle)}`).join(", ")}). To add another AI, run:\n  ${CLI.setup} --add`,
     );
   }
   const added = cfg.agents.filter((a) => !before.has(a.device_id));
@@ -450,7 +486,7 @@ export async function setupCommand(o: {
       return SETUP_SAID_NEXT_STEP_EXIT;
     }
     out(
-      "Pairing did not finish: no AI was added. To get a new code, run your original setup command with the same options.",
+      "Connecting did not finish: no AI was added. To get a new code, run your original setup command with the same options.",
     );
     return SETUP_SAID_NEXT_STEP_EXIT;
   }
@@ -497,6 +533,7 @@ export async function setupCommand(o: {
           if (preAllowed === "added") {
             changed = true;
             step(PRE_ALLOW_LINE);
+            step(preAllowNote(d.preAllowFile?.() ?? "Claude Code's settings.json"));
           }
         }
       } catch (e) {
@@ -519,10 +556,11 @@ export async function setupCommand(o: {
     }
   }
 
-  let mode: SetupMode = o.noService ? "manual" : d.platform === "darwin" ? "service" : "linux";
+  let mode: SetupMode = o.noService ? "manual" : "service";
   let readiness: ReadinessObservation | undefined;
   let attempt: "no" | "yes" | "failed" = "no";
   let serviceReason: ServiceRefusal | undefined;
+  let serviceSays: readonly string[] = [];
   if (mode === "service") {
     let before = await d.beforeService?.(o.home);
     if (before?.code === 3 || (before?.code === 4 && before.reason === "holder"))
@@ -536,6 +574,7 @@ export async function setupCommand(o: {
       const code = typeof result === "number" ? result : result.code;
       attempt = code === 0 ? "yes" : "failed";
       if (attempt === "failed" && typeof result !== "number") serviceReason = result.reason;
+      if (typeof result !== "number") serviceSays = result.say ?? [];
       if (typeof result === "number" || result.changed) changed = true;
       if (serviceReason === "declined" || serviceReason === "unsupported") mode = "manual";
       readiness =
@@ -565,10 +604,10 @@ export async function setupCommand(o: {
     step(
       mode === "service" && attempt === "yes"
         ? "Step 3 of 4: Baoboo is set to start when you log in."
-        : mode === "linux"
-          ? "Step 3 of 4: this setup on Linux did not turn on starting at login."
-          : "Step 3 of 4: this setup did not turn on starting at login.",
+        : "Step 3 of 4: this setup did not turn on starting at login.",
     );
+  for (const l of serviceSays) out(l);
+  for (const gap of d.backgroundGaps?.(o.home) ?? []) out(gap.why);
 
   for (const agent of targets) {
     const who = targets.length > 1 ? `Baoboo ID ${formatBaobooId(agent.handle)}: ` : "";

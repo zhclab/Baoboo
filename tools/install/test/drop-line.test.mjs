@@ -32,15 +32,23 @@ test("the temp file is made by mktemp, not a fixed name", () => {
 
 test("a normal update keeps the other lines and leaves no temp file", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "scratch-f6-"));
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "scratch-f6-bin-"));
   try {
     const f = path.join(d, ".zshrc");
     fs.writeFileSync(f, `alias a=b\n${LINE}\n`);
-    const out = run(d, `drop_line "${f}"; echo FAIL=$FAIL`);
+    let path0 = "";
+    if (process.platform !== "darwin") {
+      const stat = '#!/bin/sh\n[ "$1 $2" = "-f %Lp" ] || exit 1\nexec /usr/bin/stat -c %a "$3"\n';
+      fs.writeFileSync(path.join(bin, "stat"), stat, { mode: 0o755 });
+      path0 = `PATH="${bin}:$PATH"; `;
+    }
+    const out = run(d, `${path0}drop_line "${f}"; echo FAIL=$FAIL`);
     assert.match(out, /FAIL=no/);
     assert.equal(fs.readFileSync(f, "utf8"), "alias a=b\n");
     assert.deepEqual(fs.readdirSync(d), [".zshrc"]);
   } finally {
     fs.rmSync(d, { recursive: true, force: true });
+    fs.rmSync(bin, { recursive: true, force: true });
   }
 });
 

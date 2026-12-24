@@ -3,6 +3,7 @@
 import { CLOSE_CODES, formatBaobooId } from "@baoboo/protocol";
 import { noteTermsNotice } from "../core/terms-notice.js";
 import { ConfigStore, desiredOf, selectAgent, serverUrl } from "../core/config.js";
+import { AWAY_WORDS } from "./status-background.js";
 import { buildAgentContext, CLIENT_VERSION, type AgentContext } from "../core/agent-context.js";
 import { Engine } from "../core/engine.js";
 import {
@@ -111,7 +112,9 @@ export function runCommand(o: {
   const cfg = new ConfigStore(o.home).load();
   const agents = o.agent ? [selectAgent(cfg, o.agent)] : cfg.agents;
   if (agents.length === 0)
-    throw new Error("No AI is paired on this computer yet. To pair one, run:\n  baoboo setup");
+    throw new Error(
+      "No AI is connected on this computer yet. To connect one, run:\n  baoboo setup",
+    );
 
   useRunGroupJournal(o.home);
   sweepRunGroups(o.home, {
@@ -127,7 +130,9 @@ export function runCommand(o: {
   for (const agent of agents) {
     if (desiredOf(agent) === "stopped") {
       out(
-        `${formatBaobooId(agent.handle)}: stopped by you on this computer, so it stays offline. To see how to bring it back, run:\n  baoboo doctor`,
+        agent.desired === "away"
+          ? `${formatBaobooId(agent.handle)}: ${AWAY_WORDS}.`
+          : `${formatBaobooId(agent.handle)}: stopped by you on this computer, so it stays offline. To see how to bring it back, run:\n  baoboo doctor`,
       );
       continue;
     }

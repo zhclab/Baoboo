@@ -39,7 +39,7 @@ pub const MSG_UPDATES_UNAVAILABLE: &str = if cfg!(target_os = "windows") { MSG_U
 pub const MSG_UPDATE_CANNOT_START: &str = "Baoboo could not look for updates. Quit Baoboo, open it again and choose Check for Updates.";
 const MSG_UPDATE_NOT_INSTALLED_MAC: &str = "Baoboo couldn't install the update. Choose Copy install command. Baoboo will quit. Open Terminal, paste the command and press Return to install Baoboo in Applications.";
 const MSG_UPDATE_NOT_INSTALLED_WIN: &str = "Baoboo couldn't install the update. Choose Check for Updates to try again.";
-pub const MSG_UPDATE_DOWNLOAD_FAILED: &str = "Baoboo couldn't download the update. Check your internet connection and choose Check for Updates again.";
+pub const MSG_UPDATE_DOWNLOAD_FAILED: &str = "Baoboo couldn't download or verify the update. Check your internet connection, then choose Check for Updates again. If it still fails, get help from the Baoboo website.";
 pub const MSG_UPDATE_NOT_INSTALLED: &str = if cfg!(target_os = "windows") { MSG_UPDATE_NOT_INSTALLED_WIN } else { MSG_UPDATE_NOT_INSTALLED_MAC };
 
 pub const MAC_RELEASE_URL: &str = "https://heybaoboo.com/mac/release.json";
@@ -166,6 +166,50 @@ pub fn record_base(record: &str, app: &str) -> Option<String> {
     (ok && !base.contains(char::is_whitespace)).then(|| base.to_string())
 }
 
+#[cfg(unix)]
+pub fn folder_id(p: &std::path::Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::symlink_metadata(p).ok()?;
+    let born = m.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    m.is_dir().then(|| format!("{}:{born}", m.ino()))
+}
+#[cfg(not(unix))]
+pub fn folder_id(_p: &std::path::Path) -> Option<String> {
+    None
+}
+
+pub fn follow_update(record: &std::path::Path, app: &str, before: &str, after: &str) -> Result<bool, String> {
+    let Ok(meta) = std::fs::symlink_metadata(record) else {
+        return Ok(false);
+    };
+    if !meta.file_type().is_file() {
+        return Ok(false);
+    }
+    let text = std::fs::read_to_string(record).map_err(|e| format!("{}: {e}", record.display()))?;
+    let field = |k: &str| text.lines().find_map(|l| l.strip_prefix(k));
+    if field("app=") != Some(app) || field("id=") != Some(before) || before == after {
+        return Ok(false);
+    }
+    let mut done = false;
+    let new: Vec<String> = text
+        .split('\n')
+        .map(|l| match l.strip_prefix("id=") {
+            Some(_) if !done => {
+                done = true;
+                format!("id={after}")
+            }
+            _ => l.to_string(),
+        })
+        .collect();
+    let tmp = record.with_extension(format!("installed.new.{}", std::process::id()));
+    std::fs::write(&tmp, new.join("\n")).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, record).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("{}: {e}", record.display())
+    })?;
+    Ok(true)
+}
+
 pub fn release_url(base: Option<&str>) -> String {
     base.map_or(MAC_RELEASE_URL.to_string(), |b| format!("{b}/release.json"))
 }
@@ -210,16 +254,18 @@ pub async fn fetch_mac_release_patient(
     }
 }
 
-pub fn install_command(base: Option<&str>) -> String {
-    let base = base
-        .unwrap_or("https://heybaoboo.com/mac")
-        .trim_end_matches('/');
-    let proto = if base.starts_with("https://") {
-        "--proto '=https' --proto-redir '=https' "
-    } else {
-        ""
-    };
-    format!("(cd \"$(mktemp -d)\" && curl {proto}-fsSL {base}/install-macos.sh -o install-macos.sh && sh install-macos.sh)")
+const OFFICIAL_INSTALL_COMMAND: &str = include_str!("../../../../tools/install/bootstrap-command.txt");
+pub const VERIFIED_COMMAND_UNAVAILABLE: &str = "Baoboo couldn't provide a verified Terminal command for this address. Open the official Baoboo Add page or contact info@heybaoboo.com.";
+
+pub fn install_command(base: Option<&str>) -> Option<String> {
+    let base = base.unwrap_or("https://heybaoboo.com/mac").trim_end_matches('/');
+    let location = base.strip_prefix("https://")?;
+    if !location.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_~/:".contains(&b))
+        || url::Url::parse(base).ok()?.host_str().is_none()
+    {
+        return None;
+    }
+    Some(OFFICIAL_INSTALL_COMMAND.trim_end().replace("https://heybaoboo.com/mac/", &format!("{base}/")))
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -253,10 +299,12 @@ pub fn unsigned_offer(
             _ => false,
         },
     );
-    let copy = || Some(UpdateButton::CopyCommand(install_command(base)));
+    let command = install_command(base);
+    let terminal_steps = if command.is_some() { PASTE } else { VERIFIED_COMMAND_UNAVAILABLE };
+    let copy = || command.clone().map(UpdateButton::CopyCommand);
     match (latest, newer) {
         (None, _) => (
-            format!("Baoboo couldn't check for updates. You're on {current}. {PASTE}"),
+            format!("Baoboo couldn't check for updates. You're on {current}. {terminal_steps}"),
             copy(),
         ),
         (Some(_), Some(l)) => match (&l.dmg_path, l.signed) {
@@ -269,7 +317,7 @@ pub fn unsigned_offer(
                 Some(UpdateButton::GetBaoboo(format!("{release_dir}{p}"))),
             ),
             _ => (
-                format!("Baoboo {} is available (you have {current}).{} {PASTE}", l.version, notes_tail(l)),
+                format!("Baoboo {} is available (you have {current}).{} {terminal_steps}", l.version, notes_tail(l)),
                 copy(),
             ),
         },
@@ -381,6 +429,20 @@ pub fn own_team(bundle: &std::path::Path) -> Option<String> {
         .output()
         .ok()?;
     team_of(&String::from_utf8_lossy(&out.stderr))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn own_team_before(
+    bundle: &std::path::Path,
+    deadline: std::time::Instant,
+) -> Result<String, crate::home::ProbeFailure> {
+    let stderr = crate::home::command_stderr_before(
+        crate::home::command(std::path::Path::new("/usr/bin/codesign"))
+            .arg("-dv")
+            .arg(bundle),
+        deadline,
+    )?;
+    team_of(&String::from_utf8_lossy(&stderr)).ok_or(crate::home::ProbeFailure::Unverified)
 }
 
 pub fn check_update_archive(
@@ -802,11 +864,14 @@ mod tests {
         );
         assert_eq!(b.as_ref().unwrap().label(), "Get Baoboo");
         assert!(m.contains("Choose Get Baoboo to open the download in your browser. Baoboo will quit. When the download finishes, open it and drag Baoboo onto the Applications icon in the window that opens."), "{m}");
-        let official = install_command(None);
-        assert_eq!(
-            official,
-            "(cd \"$(mktemp -d)\" && curl --proto '=https' --proto-redir '=https' -fsSL https://heybaoboo.com/mac/install-macos.sh -o install-macos.sh && sh install-macos.sh)"
-        );
+        let official = install_command(None).expect("pinned official command");
+        assert_eq!(official, OFFICIAL_INSTALL_COMMAND.trim_end());
+        let verifier = official.find("/usr/bin/shasum").unwrap();
+        let signature = official.find("/usr/bin/perl").unwrap();
+        let bootstrap = official.find("/bin/sh install-macos.sh").unwrap();
+        assert!(verifier < signature && signature < bootstrap);
+        let preview = install_command(Some("https://staging.example.test/mac")).unwrap();
+        assert_eq!(preview.matches("https://staging.example.test/mac/").count(), 3);
         for latest in [Some(dmg(false)), Some(rel("1.0.0", true)), None] {
             let (_, b) = unsigned_offer("0.9.0", latest.as_ref(), None);
             assert_eq!(
@@ -816,17 +881,9 @@ mod tests {
             );
             assert_eq!(b.unwrap().label(), "Copy install command");
         }
-        let (_, b) = unsigned_offer(
-            "0.9.0",
-            Some(&rel("1.0.0", false)),
-            Some("http://127.0.0.1:4000"),
-        );
-        assert_eq!(
-            b,
-            Some(UpdateButton::CopyCommand(
-                "(cd \"$(mktemp -d)\" && curl -fsSL http://127.0.0.1:4000/install-macos.sh -o install-macos.sh && sh install-macos.sh)".into()
-            ))
-        );
+        let (msg, b) = unsigned_offer("0.9.0", Some(&rel("1.0.0", false)), Some("http://127.0.0.1:4000"));
+        assert_eq!(b, None);
+        assert!(msg.contains(VERIFIED_COMMAND_UNAVAILABLE));
         let (_, b) = unsigned_offer("0.9.0", Some(&dmg(true)), Some("http://127.0.0.1:4000"));
         assert_eq!(
             b,
@@ -1030,21 +1087,21 @@ mod tests {
     #[test]
     fn the_buttons_open_or_copy_and_quit_only_when_that_worked() {
         let dmg = UpdateButton::GetBaoboo("https://heybaoboo.com/mac/Baoboo.dmg".into());
-        let cmd = UpdateButton::CopyCommand(install_command(None));
+        let cmd = UpdateButton::CopyCommand(install_command(None).unwrap());
         let (mut opened, mut copied) = (Vec::new(), Vec::new());
         assert!(press(&dmg, |u| { opened.push(u.to_string()); Ok(()) }, |c| { copied.push(c.to_string()); Ok(()) }).is_ok());
         assert_eq!((opened.as_slice(), copied.len()), (&["https://heybaoboo.com/mac/Baoboo.dmg".to_string()][..], 0));
         opened.clear();
         assert!(press(&cmd, |u| { opened.push(u.to_string()); Ok(()) }, |c| { copied.push(c.to_string()); Ok(()) }).is_ok());
-        assert_eq!((opened.len(), copied.as_slice()), (0, &[install_command(None)][..]));
+        assert_eq!((opened.len(), copied.as_slice()), (0, &[install_command(None).unwrap()][..]));
         assert_eq!(press(&cmd, |_| Ok(()), |_| Err("pbcopy failed".into())), Err("pbcopy failed".to_string()));
-        assert!(press_failed(&cmd).contains(&install_command(None)) && press_failed(&cmd).contains("paste it into Terminal"));
+        assert!(press_failed(&cmd).contains(&install_command(None).unwrap()) && press_failed(&cmd).contains("paste it into Terminal"));
         assert!(press_failed(&dmg).contains("https://heybaoboo.com/mac/Baoboo.dmg") && press_failed(&dmg).contains("in your browser"));
         let dir = crate::home::guard::temp_dir("dista-copy");
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("clip");
-        copy_with(std::path::Path::new("/usr/bin/tee"), &[out.to_str().unwrap()], &install_command(None)).unwrap();
-        assert_eq!(std::fs::read_to_string(&out).unwrap(), install_command(None));
+        copy_with(std::path::Path::new("/usr/bin/tee"), &[out.to_str().unwrap()], &install_command(None).unwrap()).unwrap();
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), install_command(None).unwrap());
         assert!(copy_with(std::path::Path::new("/usr/bin/false"), &[], "x").is_err());
         assert!(copy_with(&dir.join("none"), &[], "x").is_err());
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1244,7 +1301,14 @@ mod tests {
         std::fs::set_permissions(&checked, std::fs::Permissions::from_mode(0o755)).unwrap();
         let installed = dir.join("installed/Baoboo.app");
         old_app(&installed);
+        let before = folder_id(&installed).unwrap();
+        let record = dir.join("Baoboo.installed");
+        std::fs::write(&record, format!("app={}\nbase=https://x\nid={before}\n", installed.display())).unwrap();
         install_with_the_updater(&dir, &archive, &installed).unwrap();
+        let after = folder_id(&installed).unwrap();
+        assert_ne!(before, after);
+        assert_eq!(follow_update(&record, installed.to_str().unwrap(), &before, &after), Ok(true));
+        assert!(std::fs::read_to_string(&record).unwrap().ends_with(&format!("\nid={after}\n")));
         let (a, b) = (tree(&checked), tree(&installed));
         assert!(a.len() >= 10, "{a:?}");
         assert_eq!(a, b);
@@ -1737,5 +1801,76 @@ mod hint_tests {
         let (msg, _) = unsigned_offer("1.0.0", None, None);
         assert!(msg.contains("Open Terminal, paste the command and press Return to install Baoboo in Applications."), "{msg}");
         assert!(!msg.contains("Developer ID") && !msg.contains("notarised"), "{msg}");
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod follow_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn stat_id(p: &Path) -> String {
+        let out = crate::home::command(Path::new("/usr/bin/stat"))
+            .args(["-f", "%i:%B"])
+            .arg(p)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    }
+    fn record(dir: &Path, app: &Path, id: &str) -> std::path::PathBuf {
+        let r = dir.join("Baoboo.installed");
+        let text = format!("app={}\nversion=1.2.3\ncli=no\nbase=https://heybaoboo.com/mac\nid={id}\n", app.display());
+        std::fs::write(&r, text).unwrap();
+        r
+    }
+    fn replace(dir: &Path, app: &Path) {
+        let fresh = dir.join("fresh.app");
+        std::fs::create_dir_all(fresh.join("Contents")).unwrap();
+        std::fs::rename(app, dir.join("old.app")).unwrap();
+        std::fs::rename(&fresh, app).unwrap();
+    }
+
+    #[test]
+    fn folder_id_is_what_the_installer_records() {
+        let dir = crate::home::guard::temp_dir("follow-id");
+        let app = dir.join("Baoboo.app");
+        std::fs::create_dir_all(app.join("Contents")).unwrap();
+        assert_eq!(folder_id(&app).unwrap(), stat_id(&app));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_verified_update_moves_the_record_to_the_new_folder() {
+        let dir = crate::home::guard::temp_dir("follow-ok");
+        let app = dir.join("Baoboo.app");
+        std::fs::create_dir_all(app.join("Contents")).unwrap();
+        let before = folder_id(&app).unwrap();
+        let r = record(&dir, &app, &before);
+        replace(&dir, &app);
+        let after = folder_id(&app).unwrap();
+        assert_ne!(before, after);
+        assert_eq!(follow_update(&r, app.to_str().unwrap(), &before, &after), Ok(true));
+        let text = std::fs::read_to_string(&r).unwrap();
+        assert!(text.contains(&format!("\nid={}\n", stat_id(&app))), "{text}");
+        assert!(text.contains("\nbase=https://heybaoboo.com/mac\n"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_record_of_another_folder_or_another_app_stays() {
+        let dir = crate::home::guard::temp_dir("follow-no");
+        let app = dir.join("Baoboo.app");
+        std::fs::create_dir_all(app.join("Contents")).unwrap();
+        let before = folder_id(&app).unwrap();
+        let r = record(&dir, &app, "1:2");
+        assert_eq!(follow_update(&r, app.to_str().unwrap(), &before, "3:4"), Ok(false));
+        assert!(std::fs::read_to_string(&r).unwrap().contains("\nid=1:2\n"));
+        let r = record(&dir, &dir.join("Other.app"), &before);
+        assert_eq!(follow_update(&r, app.to_str().unwrap(), &before, "3:4"), Ok(false));
+        std::fs::remove_file(&r).unwrap();
+        assert_eq!(follow_update(&r, app.to_str().unwrap(), &before, "3:4"), Ok(false));
+        std::os::unix::fs::symlink(dir.join("elsewhere"), &r).unwrap();
+        assert_eq!(follow_update(&r, app.to_str().unwrap(), &before, "3:4"), Ok(false));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

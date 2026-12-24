@@ -11,10 +11,10 @@ export const OWNER_CONFLICT_KEY = "bind.owner_conflict";
 export type OwnerPinState = "paired" | "kept_from_before" | "none" | "conflict";
 
 export const OWNER_CONFLICT_NOTICE =
-  "The owner recorded when this AI was paired on this computer does not match the one stored for it, so nobody is treated as its owner. To fix it, take this AI off this computer with `baoboo ai remove <Baoboo ID>`, then " +
+  "The owner recorded when this AI was connected on this computer does not match the one stored for it, so nobody is treated as its owner. To fix it, take this AI off this computer:\n  baoboo ai remove <Baoboo ID>\nThen " +
   CONNECT_SAME_AI;
 export const OWNER_UNKNOWN_NOTICE =
-  "This AI was paired before Baoboo recorded its owner on this computer, so nobody is treated as its owner here. To fix it, take this AI off this computer with `baoboo ai remove <Baoboo ID>`, then " +
+  "This AI was connected before Baoboo recorded its owner on this computer, so nobody is treated as its owner here. To fix it, take this AI off this computer:\n  baoboo ai remove <Baoboo ID>\nThen " +
   CONNECT_SAME_AI;
 
 export function reconcileOwnerPin(

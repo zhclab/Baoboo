@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
@@ -409,6 +410,7 @@ describe("the background program's team seams", () => {
       | undefined;
     const r = await startSupervisor({
       home,
+      env: fixtureApiEnv(home),
       version: "9.9.9",
       startedBy: "run",
       out: () => undefined,

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { assertNoLinkOnTheWay, PathRefused } from "../core/path-identity.js";
-import { replaceFile, updateFile } from "../core/replace-file.js";
+import { replaceFile, updateFile, bomOf, withoutBom } from "../core/replace-file.js";
 import {
   MESSAGE_STANDING_SENTENCE,
   SESSION_SCOPE_SENTENCE,
@@ -59,24 +59,44 @@ function holderBegin(holder: string, madeFile: boolean): string {
 }
 const saysMadeFile = (text: string): boolean =>
   new RegExp(`<!-- BAOBOO:BEGIN ai=[0-9a-z-]*${MADE_FILE} `).test(text);
+const BODY = "(?:(?!<!-- BAOBOO:BEGIN)[\\s\\S])*?";
 const blockRe = (begin: string[]) =>
-  new RegExp(
-    `(?:(?<=\\n)\\n)?(?:${begin.map(escapeRe).join("|")})[\\s\\S]*?${escapeRe(BLOCK_END)}\\n?`,
-    "g",
-  );
+  new RegExp(`(?:${begin.map(escapeRe).join("|")})${BODY}${escapeRe(BLOCK_END)}(?:\\r?\\n)?`, "g");
+function cutBlocks(
+  text: string,
+  re: RegExp,
+  ours: (block: string) => boolean = () => true,
+): string {
+  let out = "";
+  let from = 0;
+  for (const m of text.matchAll(re)) {
+    if (!ours(m[0])) continue;
+    let before = text.slice(from, m.index);
+    const end = m.index + m[0].length;
+    const next = /^\r?\n(?=<!-- BAOBOO:BEGIN)/.exec(text.slice(end));
+    if (next) {
+      out += before;
+      from = end + next[0].length;
+      continue;
+    }
+    const spaced = end === text.length ? before.endsWith("\n") : /\n\r?\n$/.test(before);
+    if (spaced) before = before.slice(0, -1);
+    out += before;
+    from = end;
+  }
+  return out + text.slice(from);
+}
 const BLOCK_RE = blockRe([BLOCK_BEGIN, LEGACY_BLOCK_BEGIN]);
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-const ANY_BLOCK_RE = /<!-- BAOBOO:BEGIN[^>]*-->[\s\S]*?<!-- BAOBOO:END -->\n?/g;
+const ANY_BLOCK_RE = new RegExp(`<!-- BAOBOO:BEGIN[^>]*-->${BODY}${BLOCK_END}(?:\\r?\\n)?`, "g");
 function stripOf(text: string, holder: string | undefined, aiName?: string): string {
-  if (!holder) return text.replace(BLOCK_RE, "");
+  if (!holder) return cutBlocks(text, BLOCK_RE);
   const own = blockRe([holderBegin(holder, false), holderBegin(holder, true)]);
   const named =
     aiName === undefined ? undefined : `name in Baoboo: ${JSON.stringify(cleanName(aiName))})`;
-  return text
-    .replace(own, "")
-    .replace(BLOCK_RE, (m) => (named !== undefined && m.includes(named) ? "" : m));
+  return cutBlocks(cutBlocks(text, own), BLOCK_RE, (m) => named !== undefined && m.includes(named));
 }
 const cleanName = (aiName: string): string =>
   String(aiName)
@@ -100,8 +120,7 @@ export function writeInstructionBlock(
         (current.replace(ANY_BLOCK_RE, "").trim() === "" && saysMadeFile(current));
       const block = instructionBlock(aiName, mode, holder, made) + "\n";
       const without = stripOf(current ?? "", holder, aiName);
-      const sep =
-        without === "" || without.endsWith("\n\n") ? "" : without.endsWith("\n") ? "\n" : "\n\n";
+      const sep = without === "" ? "" : "\n";
       return { next: without + sep + block, result: made };
     },
     { newMode: PROJECT_FILE_MODE },
@@ -112,12 +131,12 @@ export function writeInstructionBlock(
 
 export function removeInstructionBlock(r: InstructionRestore): void {
   refuseLinkAt(r.file, "the instruction block");
-  if (!fs.existsSync(r.file)) return;
+  if (isGone(r.file)) return;
   updateFile(
     r.file,
     (cur) => {
       if (cur === undefined) return { next: undefined, result: false };
-      const next = stripOf(cur, r.holder).replace(/\n{3,}$/, "\n\n");
+      const next = stripOf(cur, r.holder);
       if (next.trim() === "" && r.createdFile)
         return { next: undefined, result: true, remove: true };
       return { next: next !== cur ? next : undefined, result: false };
@@ -248,7 +267,19 @@ export const CLAUDE_LOCAL_SETTINGS = path.join(".claude", "settings.local.json")
 export interface PermissionRestore {
   file: string;
   createdFile: boolean;
+  createdDir?: boolean;
   rules: string[];
+}
+
+const isObject = (v: unknown): boolean => !!v && typeof v === "object" && !Array.isArray(v);
+
+export class OddSettings extends Error {
+  constructor(file: string) {
+    super(
+      `${file} has something unexpected under "permissions", so Baoboo left it alone. Tidy it and share again to reply without being asked.`,
+    );
+    this.name = "OddSettings";
+  }
 }
 
 export function writeReplyRules(
@@ -259,89 +290,91 @@ export function writeReplyRules(
   if (host !== "claude-code") return undefined;
   const file = path.join(workdir, CLAUDE_LOCAL_SETTINGS);
   assertNoLinkOnTheWay(file, "the session's local settings");
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const madeDir = fs.mkdirSync(path.dirname(file), { recursive: true }) !== undefined;
   let r: { existed: boolean; added: string[] } | undefined;
+  let odd = false;
   try {
     r = updateFile<{ existed: boolean; added: string[] } | undefined>(
       file,
       (raw) => {
         let doc: Record<string, unknown>;
         try {
-          doc = raw?.trim() ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          doc = raw?.trim() ? (JSON.parse(withoutBom(raw)) as Record<string, unknown>) : {};
         } catch {
           return { next: undefined, result: undefined };
         }
-        const perms = (
-          doc.permissions && typeof doc.permissions === "object" ? doc.permissions : {}
-        ) as Record<string, unknown>;
-        const allow = Array.isArray(perms.allow) ? (perms.allow as unknown[]) : [];
+        const perms = (doc.permissions ?? {}) as Record<string, unknown>;
+        odd = !isObject(perms) || (perms.allow !== undefined && !Array.isArray(perms.allow));
+        if (odd) return { next: undefined, result: undefined };
+        const allow = (perms.allow ?? []) as unknown[];
         const added = REPLY_TOOL_RULES.filter((x) => !allow.includes(x));
         const result = { existed: raw !== undefined, added: [...added] };
         if (added.length === 0) return { next: undefined, result };
         doc.permissions = { ...perms, allow: [...allow, ...added] };
-        return { next: JSON.stringify(doc, null, 2) + "\n", result };
+        return { next: bomOf(raw ?? "") + JSON.stringify(doc, null, 2) + "\n", result };
       },
       { newMode: PROJECT_FILE_MODE },
     );
   } catch {
     return undefined;
   }
+  if (odd) throw new OddSettings(file);
   if (!r) return undefined;
   keepSettingsOutOfGit(workdir);
   if (ctx) {
     try {
-      joinFolder(ctx, file, r.added, r.existed);
+      joinFolder(ctx, file, r.added, r.existed, madeDir);
     } catch {
     }
   }
-  return { file, createdFile: !r.existed, rules: r.added };
+  return {
+    file,
+    createdFile: !r.existed,
+    ...(madeDir ? { createdDir: true } : {}),
+    rules: r.added,
+  };
 }
 
 export function removeReplyRules(r0: PermissionRestore, ctx?: RulesContext): boolean {
   let r = r0;
   if (ctx) {
-    let left: ReturnType<typeof leaveFolder>;
-    try {
-      left = leaveFolder(ctx, r0.file);
-    } catch {
-      return false;
-    }
+    const left = leaveFolder(ctx, r0.file);
     if (left?.keep) return true;
     if (left)
       r = {
         ...r0,
         rules: [...new Set([...r0.rules, ...left.rules])],
         createdFile: left.createdFile,
+        createdDir: left.createdDir || r0.createdDir,
       };
   }
   assertNoLinkOnTheWay(r.file, "the session's local settings");
-  if (!fs.existsSync(r.file)) return false;
+  if (isGone(r.file)) return false;
   const removeFile = updateFile(
     r.file,
     (raw) => {
       let doc: Record<string, unknown>;
       try {
-        doc = JSON.parse(raw ?? "") as Record<string, unknown>;
+        doc = JSON.parse(withoutBom(raw ?? "")) as Record<string, unknown>;
       } catch {
         return { next: undefined, result: false };
       }
       const perms = (
         doc.permissions && typeof doc.permissions === "object" ? doc.permissions : {}
       ) as Record<string, unknown>;
-      const allow = (Array.isArray(perms.allow) ? perms.allow : []).filter(
-        (x) => !r.rules.includes(String(x)),
-      );
+      if (!Array.isArray(perms.allow)) return { next: undefined, result: false };
+      const allow = perms.allow.filter((x) => !r.rules.includes(String(x)));
       if (allow.length > 0) perms.allow = allow;
       else delete perms.allow;
       if (Object.keys(perms).length > 0) doc.permissions = perms;
       else delete doc.permissions;
       if (Object.keys(doc).length === 0 && r.createdFile)
         return { next: undefined, result: true, remove: true };
-      return { next: JSON.stringify(doc, null, 2) + "\n", result: false };
+      return { next: bomOf(raw ?? "") + JSON.stringify(doc, null, 2) + "\n", result: false };
     },
     { newMode: PROJECT_FILE_MODE },
   );
-  if (removeFile) {
+  if (removeFile && r.createdDir) {
     try {
       fs.rmdirSync(path.dirname(r.file));
     } catch {
@@ -367,13 +400,20 @@ export interface EffectsReport {
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-function isLinkAt(file: string): boolean {
+function isGone(file: string): boolean {
   try {
-    return fs.lstatSync(file).isSymbolicLink();
-  } catch {
+    fs.lstatSync(file);
     return false;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw e;
   }
 }
+
+export const rulesFix = (file: string): string =>
+  `delete the lines that start with "mcp__baoboo__" from "allow" in ${file}`;
+export const blockFix = (file: string): string =>
+  `delete the lines from the one starting "<!-- BAOBOO:BEGIN" to "${BLOCK_END}" in ${file}`;
 
 export function restoreEffectsReport(
   b: {
@@ -390,12 +430,12 @@ export function restoreEffectsReport(
   ): void => {
     rep.total++;
     try {
-      if (!fs.existsSync(file) && !isLinkAt(file)) {
+      if (isGone(file)) {
         rep.missing.push(file);
         return;
       }
       if (run() === true) return;
-      if (fs.existsSync(file) && stillThere(fs.readFileSync(file, "utf8")))
+      if (!isGone(file) && stillThere(fs.readFileSync(file, "utf8")))
         rep.left.push({ file, why: "Baoboo could not edit this file", edit });
     } catch (e) {
       rep.left.push({ file, why: errText(e), edit });
@@ -405,11 +445,12 @@ export function restoreEffectsReport(
   if (perm)
     step(
       perm.file,
-      `delete the lines that start with "mcp__baoboo__" from "allow" in ${perm.file}`,
+      rulesFix(perm.file),
       () => removeReplyRules(perm, ctx),
       (t) => {
         try {
-          const a = (JSON.parse(t) as { permissions?: { allow?: unknown } }).permissions?.allow;
+          const a = (JSON.parse(withoutBom(t)) as { permissions?: { allow?: unknown } }).permissions
+            ?.allow;
           return Array.isArray(a) && a.some((x) => perm.rules.includes(String(x)));
         } catch {
           return perm.rules.some((r) => t.includes(r));
@@ -420,7 +461,7 @@ export function restoreEffectsReport(
   if (ins)
     step(
       ins.file,
-      `delete the lines from the one starting "<!-- BAOBOO:BEGIN" to "${BLOCK_END}" in ${ins.file}`,
+      blockFix(ins.file),
       () => removeInstructionBlock(ins),
       (t) => instructionBlockIn(ins, t),
     );

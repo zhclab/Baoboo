@@ -93,9 +93,9 @@ export type ApproverStatus = "unpinned" | "ok" | "key_lost" | "key_changed" | "p
 export const REPAIR_COMMAND = "baoboo allow --repair-key";
 
 export const APPROVER_STATUS_TEXT: Record<Exclude<ApproverStatus, "unpinned" | "ok">, string> = {
-  key_lost: `This computer's approval key is missing (it was deleted, or a backup was restored), so no window can confirm who may use this AI. To fix it, run \`${REPAIR_COMMAND}\` on this computer and click "Trust this key" in the Baoboo window.`,
-  key_changed: `This computer's approval key is not the one Baoboo trusted before, so its confirmations are refused. If you replaced it yourself, run \`${REPAIR_COMMAND}\` on this computer and click "Trust this key" in the Baoboo window. If you didn't, don't trust it yet: something on this computer changed it. Leave the files as they are and check what else runs as you before you repair it.`,
-  pin_conflict: `Baoboo's records of which approval key it trusts do not agree (one may have been changed or planted), so confirmations are refused. To fix it, run \`${REPAIR_COMMAND}\` on this computer and click "Trust this key" in the Baoboo window.`,
+  key_lost: `This computer's approval key is missing (it was deleted, or a backup was restored), so no window can confirm who may use this AI. To fix it, run this here, then click "Trust this key" in the Baoboo window:\n  ${REPAIR_COMMAND}`,
+  key_changed: `This computer's approval key is not the one Baoboo trusted before, so its confirmations are refused. If you replaced it yourself, run this here, then click "Trust this key" in the Baoboo window:\n  ${REPAIR_COMMAND}\nIf you didn't, don't trust it yet: something on this computer changed it. Leave the files as they are and check what else runs as you before you repair it.`,
+  pin_conflict: `Baoboo's records of which approval key it trusts do not agree (one may have been changed or planted), so confirmations are refused. To fix it, run this here, then click "Trust this key" in the Baoboo window:\n  ${REPAIR_COMMAND}`,
 };
 
 const readPub = (keyDir: string): string | undefined => {

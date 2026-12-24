@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   ActorRefSchema,
   IdSchema,
+  Sha256HexSchema,
   TimestampSchema,
   requestObject,
   responseObject,
@@ -72,6 +73,7 @@ export const AiLinkSchema = z.object({
   on: z.boolean(),
   url: z.string(),
   created_at: TimestampSchema,
+  renew_target: Sha256HexSchema.optional(),
   joined: z.int().min(0),
   ask_right_away: z.boolean().optional(),
   earlier_confirm_each: z.int().min(0).optional(),
@@ -97,6 +99,12 @@ export const PutAiLinkRequestSchema = requestObject({
   ask_right_away: z.boolean().optional(),
 }).refine((b) => b.on !== undefined || b.ask_right_away !== undefined, {
   message: "on or ask_right_away is required",
+});
+
+export const RenewCurrentAiLinkRequestSchema = requestObject({ renew_target: Sha256HexSchema });
+
+export const EnsureAiLinkRequestSchema = requestObject({
+  ask_right_away: z.boolean().optional(),
 });
 
 export const AiLinkJoinRowSchema = z.object({
@@ -236,6 +244,18 @@ export const AI_LINK_ROUTES = {
     responses: { 200: GetAiLinkResponseSchema },
     errors: ["owner_only", "not_found"],
   }),
+  ai_link_ensure: defineRoute({
+    method: "POST",
+    path: "/v1/agents/{id}/link/ensure",
+    auth: "owner",
+    idempotent: "natural",
+    section: "adding friends",
+    note: "Creates the first link only. Returns an existing link unchanged, even if it is off.",
+    params: aiParam,
+    body: EnsureAiLinkRequestSchema,
+    responses: { 200: GetAiLinkResponseSchema },
+    errors: ["owner_only", "not_found", "conflict"],
+  }),
   ai_link_new: defineRoute({
     method: "POST",
     path: "/v1/agents/{id}/link/new",
@@ -246,6 +266,18 @@ export const AI_LINK_ROUTES = {
     params: aiParam,
     responses: { 200: GetAiLinkResponseSchema },
     errors: ["owner_only", "not_found"],
+  }),
+  ai_link_renew_current: defineRoute({
+    method: "POST",
+    path: "/v1/agents/{id}/link/renew-current",
+    auth: "owner",
+    idempotent: "key",
+    section: "adding friends",
+    note: "Replace only the same, still-active link the owner confirmed. Never changes a missing, turned-off or replaced link.",
+    params: aiParam,
+    body: RenewCurrentAiLinkRequestSchema,
+    responses: { 200: GetAiLinkResponseSchema },
+    errors: ["owner_only", "not_found", "conflict"],
   }),
   ai_link_joins: defineRoute({
     method: "GET",

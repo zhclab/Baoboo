@@ -81,7 +81,7 @@ describe("the owner's line: 'update Baoboo' for every format hold, 'this version
     expect(HOST_FORMAT_UNSEEN_MESSAGE).not.toMatch(/version/);
     for (const m of [HOST_FORMAT_UNSEEN_MESSAGE, HOST_FORMAT_UNSUPPORTED_MESSAGE])
       expect(m).toMatch(/Nothing is lost/);
-    expect(HOST_FORMAT_UNSEEN_MESSAGE).toMatch(/`baoboo update`/);
+    expect(HOST_FORMAT_UNSEEN_MESSAGE).toMatch(/run this and try again:\n {2}baoboo update$/);
     expect(HOST_FORMAT_UNSUPPORTED_MESSAGE).not.toMatch(/baoboo update/);
     expect(HOST_FORMAT_UNSUPPORTED_MESSAGE).toMatch(/Keep Baoboo running/);
     expect(noAiMessage("cannot_tell", [], { why: "format" })).toBe(HOST_FORMAT_UNSEEN_MESSAGE);

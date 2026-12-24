@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
-import { formatBaobooId, HostNameSchema, parseBaobooId } from "@baoboo/protocol";
+import { formatBaobooId, HostNameSchema, IdSchema, parseBaobooId } from "@baoboo/protocol";
 import { LockBusyError, LockUnsupportedError, withFileLock } from "./lock.js";
 import {
   aiCliHome,
@@ -63,7 +63,7 @@ export const AgentConfigSchema = z.object({
   owner: z
     .object({ actor_id: z.string(), baoboo_id: z.string().optional(), name: z.string().optional() })
     .optional(),
-  desired: z.enum(["running", "stopped"]).optional(),
+  desired: z.enum(["running", "stopped", "away"]).optional(),
   host: HostNameSchema.max(64).optional(),
 });
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;
@@ -260,7 +260,19 @@ export class ConfigStore {
       if (old)
         for (const k of LOCAL_CHOICES)
           if (old[k] !== undefined) (kept as Record<string, unknown>)[k] = old[k];
+      if (kept.desired === "away") delete kept.desired;
       cfg.agents.push({ ...agent, ...kept });
+      return cfg;
+    });
+  }
+
+  setAway(deviceIds: string[], away: boolean): Config {
+    return this.update((cfg) => {
+      for (const a of cfg.agents) {
+        if (!deviceIds.includes(a.device_id)) continue;
+        if (away && desiredOf(a) === "running") a.desired = "away";
+        else if (!away && a.desired === "away") a.desired = "running";
+      }
       return cfg;
     });
   }
@@ -274,7 +286,7 @@ export class ConfigStore {
 }
 
 export const desiredOf = (a: Pick<AgentConfig, "desired">): "running" | "stopped" =>
-  a.desired === "stopped" ? "stopped" : "running";
+  a.desired === "stopped" || a.desired === "away" ? "stopped" : "running";
 
 export function agentHost(a: Pick<AgentConfig, "host" | "cli" | "driver" | "app">): string {
   if (a.host) return a.host;
@@ -336,21 +348,55 @@ export function pairServer(
   return norm(officialOnly ? serverUrl(cfg, env, true) : (flag ?? serverUrl(cfg, env, false)));
 }
 
+export class AmbiguousPublicAiError extends Error {
+  #retryIds: string[] = [];
+  #count: number;
+
+  constructor(matches: readonly AgentConfig[], agents: readonly AgentConfig[]) {
+    super(
+      "More than one AI connected on this computer has that Baoboo ID. Baoboo did not choose an AI. To see which AIs are connected here, run:\n  baoboo ai list --json\nIt shows each one's full ID (actor_id); use that instead. If you cannot tell them apart, ask for help before removing a connection.",
+    );
+    this.#count = matches.length;
+    for (const match of matches) {
+      const id = match.actor_id;
+      if (!IdSchema.safeParse(id).success) continue;
+      const byFullId = agents.filter((agent) => agent.handle === id || agent.actor_id === id);
+      if (byFullId.length === 1 && byFullId[0] === match) this.#retryIds.push(id);
+      if (this.#retryIds.length === 2) break;
+    }
+  }
+
+  localCliMessage(canShowFullIds: boolean): string {
+    if (!canShowFullIds || this.#retryIds.length < 2) return this.message;
+    const count = this.#count > 2 ? ` (showing two of ${this.#count} matches)` : "";
+    return `More than one AI connected on this computer has that Baoboo ID. Baoboo did not choose an AI. Run it again with one of these full IDs${count}:\n  ${this.#retryIds.join("\n  ")}`;
+  }
+}
+
 export function selectAgent(cfg: Config, handle?: string): AgentConfig {
   if (cfg.agents.length === 0)
-    throw new Error("No AI is paired on this computer yet. To pair one, run:\n  baoboo setup");
+    throw new Error(
+      "No AI is connected on this computer yet. To connect one, run:\n  baoboo setup",
+    );
   if (handle) {
-    const id = parseBaobooId(handle.replace(/^@/, "")) ?? handle;
-    const a = cfg.agents.find((x) => x.handle === id || x.actor_id === handle);
+    const publicId = parseBaobooId(handle.replace(/^@/, ""));
+    let a: AgentConfig | undefined;
+    if (publicId !== null) {
+      const matches = cfg.agents.filter((x) => x.handle === publicId);
+      if (matches.length > 1) throw new AmbiguousPublicAiError(matches, cfg.agents);
+      a = matches[0];
+    } else {
+      a = cfg.agents.find((x) => x.handle === handle || x.actor_id === handle);
+    }
     if (!a)
       throw new Error(
-        `No AI with the Baoboo ID ${handle} is paired on this computer. To see the ones that are, run:\n  baoboo ai list`,
+        `No AI with the Baoboo ID ${handle} is connected on this computer. To see the ones that are, run:\n  baoboo ai list`,
       );
     return a;
   }
   if (cfg.agents.length > 1) {
     throw new Error(
-      `Several AIs are paired on this computer (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}). Add --agent <Baoboo ID> to say which one you mean.`,
+      `Several AIs are connected on this computer (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}). Add --agent <Baoboo ID> to say which one you mean.`,
     );
   }
   return cfg.agents[0]!;

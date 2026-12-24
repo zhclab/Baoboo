@@ -57,6 +57,7 @@ function run(
         "-c",
         `
 ${helpers}
+wait_verified_ready() { wait_ready "$@"; }
 say() { printf '%s\\n' "$@"; }; tell() { say "$@"; }
 TMP=$1; export HOME="$TMP"; VERSION=1.2.3; APP_DIR="$TMP"; APP_NODE=/bin/sh; APP_MAIN=/bin/sh
 RERUN=yes; OLD_ONLINE=no; OLD_SVC=no; MIG_RC=0; PAIR_TOKEN=$8; DATA="$HOME/.baoboo"
@@ -156,7 +157,7 @@ it("a migration holder is neither a fresh setup nor proof of startup", () => {
   const result = run(4, "baoboo-readiness-v1 4 migration - -\n");
   expect(result.recovery).toEqual([expectStatus]);
   expect(result.calls).toEqual([`${expectStatus} --report`]);
-  expect(result.stdout).toContain("Baoboo's update has the data lock.");
+  expect(result.stdout).toContain("Baoboo is still updating and isn't answering yet.");
   expect(result.stdout).not.toContain("still starting");
 });
 

@@ -2,8 +2,9 @@
 // Copyright 2026 ZHC Lab Scientific
 import fs from "node:fs";
 import path from "node:path";
+import { driveAway, gone, movedNote } from "../core/drive.js";
 import { assertNoLinkOnTheWay } from "../core/path-identity.js";
-import { updateFile } from "../core/replace-file.js";
+import { updateFile, bomOf, withoutBom } from "../core/replace-file.js";
 import { errorMessage } from "../core/util.js";
 
 export const PRE_ALLOWED_TOOLS = [
@@ -14,13 +15,14 @@ export const PRE_ALLOWED_TOOLS = [
 
 const RECORD = "claude-preallow.json";
 
-interface PreAllowEntry {
+export interface PreAllowEntry {
   file: string;
   createdFile: boolean;
   rules: string[];
 }
 
 const recordFile = (home: string): string => path.join(home, RECORD);
+export const preAllowRecordFile = recordFile;
 
 function entryOf(r: unknown): PreAllowEntry | undefined {
   if (!r || typeof r !== "object") return undefined;
@@ -67,7 +69,7 @@ function readSettings(file: string): { doc: Json; existed: boolean } | undefined
 function parseSettings(raw: string | undefined): { doc: Json; existed: boolean } | undefined {
   if (raw === undefined) return { doc: {}, existed: false };
   try {
-    const v = raw.trim() ? (JSON.parse(raw) as unknown) : {};
+    const v = raw.trim() ? (JSON.parse(withoutBom(raw)) as unknown) : {};
     return v && typeof v === "object" && !Array.isArray(v)
       ? { doc: v as Json, existed: true }
       : undefined;
@@ -108,13 +110,13 @@ export function preAllowSetupTools(home: string, settingsFile: string): PreAllow
     };
     writeRecord(home, [...entries.filter((e) => e !== prev), entry]);
     s.doc.permissions = { ...perms, allow: [...allow, ...added] };
-    return { next: JSON.stringify(s.doc, null, 2) + "\n", result: "added" };
+    return { next: bomOf(raw ?? "") + JSON.stringify(s.doc, null, 2) + "\n", result: "added" };
   });
 }
 
 function removeFrom(rec: PreAllowEntry): boolean {
   assertNoLinkOnTheWay(rec.file, "Claude Code's settings file");
-  if (!fs.lstatSync(rec.file, { throwIfNoEntry: false })) return true;
+  if (!fs.lstatSync(rec.file, { throwIfNoEntry: false })) return !driveAway(rec.file);
   return updateFile(rec.file, (raw) => {
     const s = parseSettings(raw);
     if (!s) return { next: undefined, result: false };
@@ -128,8 +130,29 @@ function removeFrom(rec: PreAllowEntry): boolean {
     else delete s.doc.permissions;
     if (Object.keys(s.doc).length === 0 && rec.createdFile)
       return { next: undefined, remove: true, result: true };
-    return { next: JSON.stringify(s.doc, null, 2) + "\n", result: true };
+    return { next: bomOf(raw ?? "") + JSON.stringify(s.doc, null, 2) + "\n", result: true };
   });
+}
+
+export function adoptPreAllowed(home: string, owed: PreAllowEntry[]): void {
+  if (owed.length === 0) return;
+  const entries = readRecord(home) ?? [];
+  for (const o of owed) {
+    const e = entries.find((x) => x.file === o.file);
+    if (e) e.rules = [...new Set([...e.rules, ...o.rules])];
+    else entries.push(o);
+  }
+  writeRecord(home, entries);
+}
+
+export const preAllowedLeft = (home: string): PreAllowEntry[] => readRecord(home) ?? [];
+
+export function removePreAllowed(entry: PreAllowEntry): boolean {
+  try {
+    return removeFrom(entry);
+  } catch {
+    return false;
+  }
 }
 
 export function removePreAllowedTools(home: string): string | undefined {
@@ -140,7 +163,16 @@ export function removePreAllowedTools(home: string): string | undefined {
   for (const entry of entries) {
     let detail = "";
     try {
-      if (removeFrom(entry)) continue;
+      const lost = gone(entry.file);
+      if (removeFrom(entry)) {
+        if (lost)
+          warnings.push(
+            movedNote([
+              `${entry.file}: remove these permission entries: ${entry.rules.join(", ")}.`,
+            ]),
+          );
+        continue;
+      }
     } catch (error) {
       detail = ` ${errorMessage(error)}`;
     }

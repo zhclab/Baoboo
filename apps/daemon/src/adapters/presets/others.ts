@@ -238,7 +238,7 @@ export const cursor: AdapterSpecInput = {
 
 export const grok: AdapterSpecInput = {
   name: "grok",
-  title: "Grok Build CLI (xAI, `grok`)",
+  title: "Grok Build CLI (xAI, grok)",
   transport: "cli",
   verification: "docs-only",
   notes:

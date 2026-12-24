@@ -36,6 +36,7 @@ function run({
   moved = false,
   nested = false,
   foreign = false,
+  localPairing = "configured",
 }: {
   probes: Array<0 | 1 | 2 | 3 | 4 | 7>;
   restart?: number;
@@ -45,6 +46,7 @@ function run({
   moved?: boolean;
   nested?: boolean;
   foreign?: boolean;
+  localPairing?: string | null;
 }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "standalone-ready-"));
   dirs.push(home);
@@ -90,6 +92,10 @@ if (args === "service restart --report") {
   process.exit(${restart});
 }
 if (args === "service restart") process.exit(${restart});
+if (args === "status --local-pairing --report" && ${localPairing !== null}) {
+  console.log(${JSON.stringify(localPairing ?? "")});
+  process.exit(0);
+}
 process.exit(99);`,
     { mode: 0o755 },
   );
@@ -311,6 +317,26 @@ describe("standalone archive installer: one readiness decision", () => {
       expect(r.output.match(/^ {2}baoboo .+$/gm)).toEqual(["  baoboo " + action]);
       expect(r.stderr).toBe("");
       expect(r.code).toBe(0);
+    },
+  );
+
+  it.each([
+    ["empty", "setup"],
+    ["configured", "run"],
+    ["unknown", "status --ready --expect 0.3.1"],
+    ["unexpected synthetic output", "status --ready --expect 0.3.1"],
+    [null, "status --ready --expect 0.3.1"],
+  ])(
+    "after a no-reply restart, chooses one action from confirmed local AI state (%s)",
+    (localPairing, action) => {
+      const r = run({ probes: [1, 1], moved: true, restartReason: "none", localPairing });
+      expect(r.code, r.stderr).toBe(0);
+      expect(r.calls).toEqual([ready, restartArgs, ready, "status --local-pairing --report"]);
+      expect(r.output.match(/^ {2}baoboo .+$/gm)).toEqual([
+        "  baoboo uninstall",
+        "  baoboo " + action,
+      ]);
+      expect(r.output).not.toContain("synthetic");
     },
   );
 

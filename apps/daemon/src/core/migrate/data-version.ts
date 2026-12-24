@@ -6,7 +6,7 @@ import { z } from "zod";
 import { testOnlyEnv } from "../buildflags.js";
 import { compareVersions } from "../../version.js";
 
-export const DATA_SCHEMA_VERSION = 3;
+export const DATA_SCHEMA_VERSION = 4;
 
 export const FIRST_RECORDED_VERSION = 2;
 
@@ -20,6 +20,7 @@ export interface ForwardMigration {
 export const FORWARD_MIGRATIONS: readonly ForwardMigration[] = [
   { from: 1, to: 2, rowFieldsAdded: ["desired", "host"], topFieldsAdded: ["version"] },
   { from: 2, to: 3 },
+  { from: 3, to: 4 },
 ];
 
 export const RELEASED_DATA_SCHEMAS: readonly { release: string; version: number }[] = [

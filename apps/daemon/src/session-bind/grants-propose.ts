@@ -197,7 +197,7 @@ function finish(
     const v = checkGrantSuccessor(sk.prev, next);
     if (v.length)
       throw new ProposalError(
-        `This change couldn't be prepared, so nothing was changed. Try again in a moment; if it keeps happening, run \`baoboo access\` to see who has access now and tell us what you tried.\n(Details for a bug report: ${v.join(", ")})`,
+        `This change couldn't be prepared, so nothing was changed. Try again in a moment; if it keeps happening, tell us what you tried. To see who has access now, run:\n  baoboo access\n(Details for a bug report: ${v.join(", ")})`,
       );
     const canonical = canonicalGrantJson({
       ...next,

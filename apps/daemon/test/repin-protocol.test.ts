@@ -11,10 +11,13 @@ import {
 } from "../src/session-bind/helper-protocol-repin.js";
 // @ts-expect-error
 import { buildVectors } from "./vectors/gen-helper-protocol-vectors.mjs";
+import { callableHelper } from "./callable-helper.js";
 import { onlyOn } from "./platform-skip.js";
 
 const here = import.meta.dirname;
-const HELPER = path.resolve(here, "../native/approve-helper/prebuilt/baoboo-approve-helper");
+const HELPER = callableHelper(
+  path.resolve(here, "../native/approve-helper/prebuilt/baoboo-approve-helper"),
+);
 const V = JSON.parse(
   fs.readFileSync(path.join(here, "vectors/helper-repin-vectors.json"), "utf8"),
 ) as {

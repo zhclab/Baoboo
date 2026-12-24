@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
-
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -248,7 +247,8 @@ export const LEFT_WHILE_SAVING =
 export const REUSE_UNKNOWN =
   "Not saved: Baoboo could not check the copy already saved in that folder just now. Try again.";
 
-export const CHANGED_WHILE_SAVING = "Not saved: the file changed while it was being saved. Try again.";
+export const CHANGED_WHILE_SAVING =
+  "Not saved: the file changed while it was being saved. Try again.";
 
 export const CHAT_UNKNOWN =
   "Not saved: Baoboo could not check just now that this AI can still see the chat this file came from. Try again in a moment.";
@@ -536,7 +536,8 @@ function finishVisible(
   if (left && match) {
     if (!inOwnFolder(r.path) || !unlinkAliasIf(r.path, id)) return;
     for (const a of all)
-      if (a.file_id === r.file_id && isStagingName(a.path) && sameId(a, id)) unlinkAliasIf(a.path, id);
+      if (a.file_id === r.file_id && isStagingName(a.path) && sameId(a, id))
+        unlinkAliasIf(a.path, id);
     return drop([r.path]);
   }
   if (!match) {
@@ -558,7 +559,12 @@ function finishVisible(
   };
   if (st.nlink > 1n) {
     for (const a of all)
-      if (a.file_id === r.file_id && isStagingName(a.path) && stateOf(a) !== "split" && sameId(a, id))
+      if (
+        a.file_id === r.file_id &&
+        isStagingName(a.path) &&
+        stateOf(a) !== "split" &&
+        sameId(a, id)
+      )
         unlinkAliasIf(a.path, id);
     const now = lstatFile(r.path);
     if (!now || !sameId(r, identOf(now)) || now.size !== st.size) return;
@@ -624,11 +630,7 @@ export function reconcileSaves(
     return leftNow.get(r.conversation_id);
   };
   for (const r of all)
-    if (
-      (stateOf(r) === "publishing" || unverified(r)) &&
-      !isStagingName(r.path) &&
-      ours(r)
-    ) {
+    if ((stateOf(r) === "publishing" || unverified(r)) && !isStagingName(r.path) && ours(r)) {
       const left = covered(r);
       if (left !== undefined) finishVisible(store, r, all, log, left);
     }
@@ -859,7 +861,9 @@ function membership(s: Ctx): Membership {
   try {
     if (conv !== undefined && s.store.chatLeft(conv)) return "left";
     const msg = s.store.getMessage(m);
-    return msg !== undefined && conv !== undefined && msg.conversation_id === conv ? "in" : "unknown";
+    return msg !== undefined && conv !== undefined && msg.conversation_id === conv
+      ? "in"
+      : "unknown";
   } catch {
     return "unknown";
   }
@@ -869,7 +873,9 @@ function assertInChat(s: Ctx): void {
   const m = membership(s);
   if (m === "left") throw localError("not_found", LEFT_WHILE_SAVING);
   if (m === "unknown") {
-    s.log?.warn("a file was not saved: whether the AI is still in its chat could not be told just now");
+    s.log?.warn(
+      "a file was not saved: whether the AI is still in its chat could not be told just now",
+    );
     throw localError("unavailable", CHAT_UNKNOWN, true);
   }
 }
@@ -1210,7 +1216,11 @@ function removeRows(
   return removed;
 }
 
-export function removeRecalledCopies(store: Store, log: Logger | undefined, messageId?: string): number {
+export function removeRecalledCopies(
+  store: Store,
+  log: Logger | undefined,
+  messageId?: string,
+): number {
   const removed = removeRows(
     store,
     log,

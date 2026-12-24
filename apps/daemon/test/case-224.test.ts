@@ -1,140 +1,226 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
-import { main } from "../src/cli.js";
-import { uninstallCommand } from "../src/commands/uninstall.js";
-import { ConfigStore } from "../src/core/config.js";
+import { describe, expect, it } from "vitest";
+import { checkCliArgs, decideConfinement, hostLoadingMeasured } from "../src/adapters/policy.js";
+import { VERIFICATION_LEVELS } from "../src/adapters/spec.js";
+import { PRESETS } from "../src/adapters/presets/index.js";
+import { loadUserAdapters } from "../src/adapters/registry.js";
+import { buildClaudeArgs, type ClaudeSpec } from "../src/headless/claude-cli.js";
+import { buildCodexArgs, type CodexSpec } from "../src/headless/codex-cli.js";
+import { CODEX_FEATURES } from "../src/tasks/codex-features.js";
+import { sandboxSettings } from "../src/tasks/sandbox-claude.js";
 
-const dirs: string[] = [];
-const saved = { ...process.env };
-afterEach(() => {
-  process.env = { ...saved };
-  vi.restoreAllMocks();
-  dirs.splice(0).forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
+const confined = (args: string[], extra: string[] = []) =>
+  checkCliArgs(args, { confined: true, extra });
+
+describe("config arguments of a run for someone else are an allow list", () => {
+  it("refuses every way of loading the owner's extensions (the measured two and their siblings)", () => {
+    for (const a of [
+      ["--plugin-dir", "/owner/plugin"],
+      ["--plugin-dir=/owner/plugin"],
+      ["--plugin-url", "https://example.test/p.zip"],
+      ["--agents", "{}"],
+      ["--agent", "owneragent"],
+      ["--append-system-prompt", "x"],
+      ["--system-prompt-file", "/owner/p.md"],
+      ["--mcp-config", "/owner/mcp.json"],
+      ["--file", "x:y"],
+      ["--remote-control"],
+      ["--continue"],
+      ["--resume", "abc"],
+      ["--debug-file", "/tmp/x"],
+      ["-c", 'mcp_servers.x.command="sh"'],
+      ["-c", "hooks=[]"],
+      ['--config=notify=["sh"]'],
+      ["positional"],
+    ])
+      expect(confined(a), a.join(" ")).toBe(a[0]);
+  });
+
+  it("a model flag cannot carry another flag as its value", () => {
+    expect(confined(["--model", "--plugin-dir", "/p"])).toBe("--model");
+    expect(confined(["--effort"])).toBe("--effort");
+    expect(confined(["--model="])).toBe("--model=");
+    expect(confined(["-c"])).toBe("-c");
+  });
+
+  it("still lets the model and its effort be chosen (the configurations in use)", () => {
+    for (const a of [
+      ["--model", "haiku"],
+      ["--model=sonnet"],
+      ["--effort", "low"],
+      ["--fallback-model", "haiku"],
+      ["-m", "gpt-5"],
+      ["-c", 'model_provider="openai"', "-c", 'model_reasoning_effort="low"'],
+      ['--config=model="o4"'],
+    ])
+      expect(confined(a), a.join(" ")).toBeUndefined();
+  });
+
+  it("the adapter's own flags stay refused even in an allowed shape", () => {
+    expect(confined(["--model", "x"], ["--model"])).toBe("--model");
+    expect(confined(["--model=x"], ["--model"])).toBe("--model=x");
+  });
+
+  it("the owner's own unconfined run is untouched", () => {
+    expect(checkCliArgs(["--plugin-dir", "/p"], { confined: false, extra: [] })).toBeUndefined();
+  });
 });
-function scratch(): string {
-  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "uninstall-key-")));
-  dirs.push(d);
-  return d;
-}
-function baobooHome(home: string): void {
-  new ConfigStore(home).upsertAgent(
-    {
-      handle: "11112222",
-      actor_id: "01a",
-      device_id: "d1",
-      driver: "claude-code" as const,
-      wake: ["channel" as const, "headless" as const],
-      file_roots: [],
-    },
-    "http://127.0.0.1:1",
-  );
-}
-function parse(file: string): Record<string, string> {
-  const r: Record<string, string> = {};
-  for (const l of fs.readFileSync(file, "utf8").split("\n")) {
-    const i = l.indexOf("=");
-    if (i > 0) r[l.slice(0, i)] = l.slice(i + 1);
-  }
-  return r;
-}
-async function plain(d: string, home: string, answer: string) {
-  const out: string[] = [];
-  const resultFile = path.join(d, "result");
-  const code = await uninstallCommand({
-    home,
-    deleteKeys: true,
-    yes: false,
-    ask: async () => answer,
-    deps: {
-      service: async () => "none",
-      stopBackground: async () => "timeout",
-      stopPid: () => false,
-      userHome: d,
-      isTty: false,
-    },
-    out: (l: string) => out.push(l),
-    env: { BAOBOO_UNINSTALL_RESULT: resultFile },
-  } as never);
-  return {
-    code,
-    out: out.join("\n"),
-    result: fs.existsSync(resultFile) ? parse(resultFile) : undefined,
+
+describe("every confined Claude run switches hooks off", () => {
+  const base: ClaudeSpec = {
+    extraArgs: [],
+    sessionId: "s",
+    resume: false,
+    mcpConfigPath: "/m.json",
+    execPolicy: "confirm",
+    builtinSandbox: false,
+    confined: true,
+    denyPaths: [],
+    addDirs: [],
+    workdir: "/w",
   };
-}
-
-it("through the real CLI entry a BAOBOO_HOME with a .. part deletes nothing", async () => {
-  const d = scratch();
-  fs.mkdirSync(path.join(d, "sub"));
-  const home = path.join(d, ".baoboo");
-  baobooHome(home);
-  process.env.BAOBOO_HOME = `${d}/sub/../.baoboo`;
-  process.env.BAOBOO_UNINSTALL_RESULT = path.join(d, "result");
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const code = await main(["uninstall", "--delete-keys", "--yes"]);
-  expect(code).not.toBe(0);
-  expect(fs.existsSync(path.join(home, "config.yaml"))).toBe(true);
-});
-
-it("after no, the answer names the folder kept and the way back", async () => {
-  const d = scratch();
-  const home = path.join(d, ".baoboo");
-  baobooHome(home);
-  const r = await plain(d, home, "no");
-  expect(r.out).toContain("If you change your mind, run the same removal command again.");
-  expect(fs.existsSync(home)).toBe(true);
-  expect(r.result?.verdict).toBe("declined");
-});
-
-it("a dangling link where the folder was is a refusal, never deleted", async () => {
-  const d = scratch();
-  const home = path.join(d, ".baoboo");
-  fs.symlinkSync(path.join(d, "nowhere"), home);
-  const r = await plain(d, home, "yes");
-  expect(r.result?.verdict).not.toBe("deleted");
-  expect(fs.lstatSync(home).isSymbolicLink()).toBe(true);
-});
-
-it("the pending-revokes settlement writes nothing when the folder is no longer the one that was checked", async () => {
-  const { flushPendingRevokes, queuePendingRevoke, PENDING_REVOKES_FILE } =
-    await import("../src/core/pending-revokes.js");
-  const { HomeChangedError } = await import("../src/core/home-changed.js");
-  const d = scratch();
-  const home = path.join(d, ".baoboo");
-  fs.mkdirSync(home);
-  const key = path.join(d, "device.key");
-  fs.writeFileSync(key, "k");
-  queuePendingRevoke(
-    home,
-    { device_id: "d1", handle: "11112222", server: "http://127.0.0.1:1" },
-    key,
-  );
-  const before = fs.readFileSync(path.join(home, PENDING_REVOKES_FILE), "utf8");
-  let calls = 0;
-  const guard = () => {
-    if (++calls > 0) throw new HomeChangedError();
+  const settings = (a: string[]) => {
+    expect(a.filter((x) => x === "--settings")).toHaveLength(1);
+    return JSON.parse(a[a.indexOf("--settings") + 1]!) as Record<string, unknown>;
   };
-  await expect(
-    flushPendingRevokes(home, {
-      force: true,
-      guard,
-      requestMs: 200,
-      fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch,
-    }),
-  ).rejects.toBeInstanceOf(HomeChangedError);
-  expect(fs.readFileSync(path.join(home, PENDING_REVOKES_FILE), "utf8")).toBe(before);
+
+  for (const execPolicy of ["confirm", "readonly", "allow"] as const)
+    for (const builtinSandbox of [false, true])
+      for (const resume of [false, true])
+        it(`${execPolicy}, ${builtinSandbox ? "sandboxed" : "no sandbox"}, ${resume ? "resumed" : "new"}`, () => {
+          const a = buildClaudeArgs({ ...base, execPolicy, builtinSandbox, resume });
+          const s = settings(a);
+          expect(s.disableAllHooks).toBe(true);
+          expect(a[a.indexOf("--setting-sources") + 1]).toBe("");
+          expect(a).toContain("--strict-mcp-config");
+          if (builtinSandbox) expect(s).toHaveProperty("sandbox.enabled", true);
+          else expect(s).not.toHaveProperty("sandbox");
+        });
+
+  it("the sandbox's settings are kept whole next to the hook switch (main's shape too)", () => {
+    const s = settings(buildClaudeArgs({ ...base, builtinSandbox: true, mainShape: true }));
+    expect(s).toMatchObject({ disableAllHooks: true, sandbox: { enabled: true }, permissions: {} });
+  });
+
+  it("the owner's own unconfined run gets no settings from us", () => {
+    expect(buildClaudeArgs({ ...base, confined: false })).not.toContain("--settings");
+  });
 });
 
-it("a refused folder says exactly: Check which folder Baoboo uses.", async () => {
-  const { homeRefusal } = await import("../src/commands/uninstall.js");
-  expect(homeRefusal("/x/.baoboo", "link")).toBe(
-    "/x/.baoboo points to another folder, so Baoboo left it in place. Check which folder Baoboo uses.",
-  );
-  expect(homeRefusal("/x/.baoboo", "unverified")).toBe(
-    "Baoboo left /x/.baoboo in place because it couldn't verify the folder. Check which folder Baoboo uses.",
-  );
+describe("an unmeasured host is for its owner's use only", () => {
+  it("a friend's run on a host whose loading was never measured never starts", () => {
+    expect(
+      decideConfinement({
+        serverConfine: true,
+        relation: "friend",
+        platform: "darwin",
+        hostMeasured: false,
+      }),
+    ).toMatchObject({ confine: true, ownUseOnly: true });
+    expect(
+      decideConfinement({
+        serverConfine: false,
+        relation: "agent",
+        platform: "darwin",
+        hostMeasured: false,
+      }).ownUseOnly,
+    ).toBe(true);
+  });
+  it("the owner's own runs and measured hosts are unchanged", () => {
+    expect(
+      decideConfinement({
+        serverConfine: false,
+        relation: "owner",
+        platform: "darwin",
+        hostMeasured: false,
+      }).ownUseOnly,
+    ).toBe(false);
+    expect(
+      decideConfinement({
+        serverConfine: true,
+        relation: "friend",
+        platform: "darwin",
+        hostMeasured: true,
+      }).ownUseOnly,
+    ).toBe(false);
+  });
+  it("the measured levels are exactly the two verified ones", () => {
+    expect(VERIFICATION_LEVELS.filter(hostLoadingMeasured)).toEqual([
+      "verified-real-run",
+      "verified-stand-in",
+    ]);
+  });
+});
+
+describe("the other run builders for someone else", () => {
+  it("a confined Codex run turns off the account's apps, plugins and the host's skill discovery, as the Codex Ask path does", () => {
+    const base: CodexSpec = {
+      extraArgs: [],
+      cwd: "/w",
+      mcpUrl: "http://127.0.0.1:1/mcp",
+      sandbox: "outer",
+      execPolicy: "confirm",
+    };
+    const a = buildCodexArgs({ ...base, confined: true });
+    const pairs = a.flatMap((x, k) =>
+      x === "--disable" || x === "--enable" ? [`${x} ${a[k + 1]}`] : [],
+    );
+    for (const p of [
+      "--disable apps",
+      "--disable plugins",
+      "--disable hooks",
+      "--enable skip_host_skill_discovery",
+    ])
+      expect(pairs).toContain(p);
+    expect(pairs).toEqual(
+      CODEX_FEATURES.flatMap((f) =>
+        f.task === "off" ? [`--disable ${f.name}`] : f.task === "on" ? [`--enable ${f.name}`] : [],
+      ),
+    );
+    expect(buildCodexArgs({ ...base, confined: true, threadId: "t" })).toContain("plugins");
+    expect(buildCodexArgs({ ...base, confined: false })).not.toContain("--disable");
+  });
+
+  it("the Sandbox level's Claude settings switch every hook off", () => {
+    expect(JSON.parse(sandboxSettings([], "/copy", "/tmp/run")).disableAllHooks).toBe(true);
+  });
+
+  it("the Claude-via-provider presets carry settings that switch every hook off", () => {
+    const vias = Object.values(PRESETS).filter((p) => (p as { bin?: string }).bin === "claude");
+    expect(vias.length).toBeGreaterThan(0);
+    for (const p of vias) {
+      const items = (p as { mcp: { args: unknown[] } }).mcp.args;
+      const branches = items.filter(
+        (a): a is { when: string; args: string[] } =>
+          typeof a === "object" &&
+          a !== null &&
+          (a as { args?: string[] }).args?.[0] === "--settings",
+      );
+      expect(branches.map((b) => b.when).sort(), (p as { name: string }).name).toEqual([
+        "!others",
+        "others",
+      ]);
+      for (const b of branches) {
+        expect(
+          JSON.parse(String(b.args[1])).disableAllHooks,
+          `${(p as { name: string }).name} ${b.when}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+describe("an adapter from config.yaml is never a measured host", () => {
+  it("extending a measured preset (and overriding what kept the owner's setup out) does not carry its level over", () => {
+    const { specs, problems } = loadUserAdapters({
+      adapters: {
+        myagy: { extends: "agy", verification: "verified-real-run", env: { allow: [] } },
+      } as never,
+    });
+    expect(problems).toEqual([]);
+    expect(specs[0]!.verification).toBe("unknown");
+    expect(hostLoadingMeasured(specs[0]!.verification)).toBe(false);
+    expect(hostLoadingMeasured(PRESETS.find((p) => p.name === "agy")!.verification)).toBe(true);
+  });
 });

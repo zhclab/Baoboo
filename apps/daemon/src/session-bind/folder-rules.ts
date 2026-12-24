@@ -21,6 +21,7 @@ interface Holder {
 export interface FolderEntry {
   added: string[];
   createdFile: boolean;
+  createdDir?: boolean;
   holders: Holder[];
 }
 interface Ledger {
@@ -29,7 +30,9 @@ interface Ledger {
 }
 
 type LeaveResult =
-  { keep: true } | { keep: false; rules: string[]; createdFile: boolean } | undefined;
+  | { keep: true }
+  | { keep: false; rules: string[]; createdFile: boolean; createdDir?: boolean }
+  | undefined;
 
 const empty = (): Ledger => ({ v: 1, files: {} });
 
@@ -71,10 +74,12 @@ export function joinFolder(
   file: string,
   added: readonly string[],
   existed: boolean,
+  madeDir = false,
 ): void {
   withLedger(ctx, (l) => {
     const e = l.files[file] ?? { added: [], createdFile: !existed, holders: [] };
     e.added = [...new Set([...e.added, ...added])];
+    if (madeDir) e.createdDir = true;
     e.holders = [
       ...e.holders.filter((h) => h.ai !== ctx.ai),
       { ai: ctx.ai, at: new Date().toISOString() },
@@ -101,7 +106,25 @@ export function leaveFolder(ctx: RulesContext, file: string): LeaveResult {
     delete l.files[file];
     return {
       next: l,
-      result: { keep: false as const, rules: e.added, createdFile: e.createdFile },
+      result: {
+        keep: false as const,
+        rules: e.added,
+        createdFile: e.createdFile,
+        createdDir: e.createdDir,
+      },
     };
+  });
+}
+
+export function folderEntry(ctx: RulesContext, file: string): FolderEntry | undefined {
+  return withLedger(ctx, (l) => ({ result: l.files[file] }));
+}
+
+export function handOverRules(ctx: RulesContext, file: string, rules: readonly string[]): void {
+  withLedger(ctx, (l) => {
+    const e = l.files[file];
+    if (!e) return { result: undefined };
+    e.added = [...new Set([...e.added, ...rules])];
+    return { next: l, result: undefined };
   });
 }

@@ -122,10 +122,10 @@ export function nestedByEnv(env: NodeJS.ProcessEnv, claudePid: number): boolean 
 }
 
 export const HOST_FORMAT_UNSUPPORTED_MESSAGE =
-  "Baoboo hasn't checked this Claude Code version yet. Nothing is lost. Keep Baoboo running: it gets its list of checked versions by itself. Try again once `baoboo doctor` says this version is checked.";
+  "Baoboo hasn't checked this Claude Code version yet. Nothing is lost. Keep Baoboo running: it gets its list of checked versions by itself. To see when this version is checked, run:\n  baoboo doctor";
 
 export const HOST_FORMAT_UNSEEN_MESSAGE =
-  "This Claude Code keeps its conversation list in a way Baoboo hasn't seen yet, so Baoboo is leaving it alone. Nothing is lost. When a Baoboo update is out, run `baoboo update` and try again.";
+  "This Claude Code keeps its conversation list in a way Baoboo hasn't seen yet, so Baoboo is leaving it alone. Nothing is lost. When a Baoboo update is out, run this and try again:\n  baoboo update";
 
 export function hostFormatMessage(version: string | undefined, rules: HostRules): string {
   return typeof version === "string" &&
@@ -136,7 +136,7 @@ export function hostFormatMessage(version: string | undefined, rules: HostRules)
 }
 
 export const NESTED_SESSION_MESSAGE =
-  "This Claude Code is running inside another one, and those keep no chat history, so there's nothing here to share or to make your Baoboo AI. Open a new terminal window, run `claude` there, and share that one instead.";
+  "This Claude Code is running inside another one, and those keep no chat history, so there's nothing here to share or to make your Baoboo AI. Open a new terminal window, type claude there, and share that one instead.";
 
 const sockPid = (p: string | undefined): number | undefined => {
   const m = p ? /(\d+)\.sock$/.exec(p) : null;
@@ -397,7 +397,7 @@ export type CannotTellWhy =
   "records" | "version" | "process" | "registry" | "claims" | "app" | "nested" | "format";
 
 export const UNSUPPORTED_APP_MESSAGE =
-  "This conversation was started by an app Baoboo has not checked (an editor extension such as VS Code or JetBrains, for example), so Baoboo can't give it an AI identity. Start Claude Code in a terminal in this project (run `claude`) and share that conversation instead.";
+  "This conversation was started by an app Baoboo has not checked (an editor extension such as VS Code or JetBrains, for example), so Baoboo can't give it an AI identity. Start Claude Code in a terminal in this project (type claude) and share that conversation instead.";
 
 export function noAiMessage(
   reason: NoAiReason,
@@ -407,19 +407,19 @@ export function noAiMessage(
   const list = agents.map((a) => aiLabel(a)).join(", ");
   switch (reason) {
     case "no_ai_paired":
-      return "No Baoboo AI is paired on this computer yet. Tell the owner they can run `baoboo setup` in a terminal.";
+      return "No Baoboo AI is connected on this computer yet. Tell the owner they can run baoboo setup in a terminal.";
     case "not_shared":
-      return `This conversation has no AI identity in Baoboo. AIs paired on this computer: ${list}. If the owner wants it to have one, they can ask you to share it as that AI (using the AI's Baoboo ID) and confirm in the Baoboo app.`;
+      return `This conversation has no AI identity in Baoboo. AIs connected on this computer: ${list}. If the owner wants it to have one, they can ask you to share it as that AI (using the AI's Baoboo ID) and confirm in the Baoboo app.`;
     case "source_left":
       return extra.left
         ? switchSentence(extra.left, extra.askStays)
         : "This terminal left the conversation it shared, so it has no AI identity in Baoboo now. Tell the owner they can go back to the shared conversation, or ask you to share this one and confirm it in the Baoboo app.";
     case "source_conflict":
-      return `More than one AI is shared from this conversation, so it speaks for none of them. Tell the owner they can stop sharing it for all but one AI in the Baoboo app. AIs paired on this computer: ${list}.`;
+      return `More than one AI is shared from this conversation, so it speaks for none of them. Tell the owner they can stop sharing it for all but one AI in the Baoboo app. AIs connected on this computer: ${list}.`;
     case "cannot_tell":
       switch (extra.why) {
         case "version":
-          return `This Claude Code conversation doesn't say which Claude Code it runs in, so with several AIs paired Baoboo can't tell which AI this conversation is. Tell the owner they can update Claude Code and start the conversation again, or keep only one AI paired on this computer.`;
+          return `This Claude Code conversation doesn't say which Claude Code it runs in, so with several AIs connected Baoboo can't tell which AI this conversation is. Tell the owner they can update Claude Code and start the conversation again, or keep only one AI connected on this computer.`;
         case "app":
           return UNSUPPORTED_APP_MESSAGE;
         case "nested":
@@ -429,18 +429,18 @@ export function noAiMessage(
         case "process":
           return "Baoboo could not determine which Claude Code conversation this is. Tell the owner to reopen it from a terminal.";
         case "registry":
-          return "Baoboo can't read Claude Code's list of open conversations, so with several AIs paired it can't tell which AI this conversation is. Tell the owner they can restart the conversation; if it stays like this, run `baoboo status` in a terminal.";
+          return "Baoboo can't read Claude Code's list of open conversations, so with several AIs connected it can't tell which AI this conversation is. Tell the owner they can restart the conversation; if it stays like this, run baoboo status in a terminal.";
         case "claims":
-          return "Baoboo can't read its list of which conversation belongs to which AI. Tell the owner they can run `baoboo status` in a terminal to see what is wrong.";
+          return "Baoboo can't read its list of which conversation belongs to which AI. Tell the owner they can run baoboo status in a terminal to see what is wrong.";
         default:
-          return `The sharing records of an AI on this computer can't be read, so Baoboo can't tell whose conversation this is. Tell the owner they can run \`baoboo status\` in a terminal to see which AI it is. AIs paired on this computer: ${list}.`;
+          return `The sharing records of an AI on this computer can't be read, so Baoboo can't tell whose conversation this is. Tell the owner they can run baoboo status in a terminal to see which AI it is. AIs connected on this computer: ${list}.`;
       }
     case "entry_names_other_ai":
-      return `This app's Baoboo entry names an AI that is not paired on this computer, or that this app may not name. AIs paired on this computer: ${list}. Tell the owner they can run \`baoboo setup\` in a terminal to fix the entry.`;
+      return `This app's Baoboo entry names an AI that is not connected on this computer, or that this app may not name. AIs connected on this computer: ${list}. Tell the owner they can run baoboo setup in a terminal to fix the entry.`;
     case "desktop_session":
-      return `Conversations in the Claude desktop app can't be given an AI identity while several AIs are paired on this computer (not supported yet). Tell the owner they can use a Claude Code conversation in a terminal and share it there. AIs paired on this computer: ${list}.`;
+      return `Conversations in the Claude desktop app can't be given an AI identity while several AIs are connected on this computer (not supported yet). Tell the owner they can use a Claude Code conversation in a terminal and share it there. AIs connected on this computer: ${list}.`;
     case "codex_session":
-      return `Codex conversations can't be told apart while several AIs are paired on this computer (not supported yet), so this one speaks for none of them. An AI in Codex can't answer other people's requests yet in this release; the owner can share a Claude Code conversation from a terminal instead. AIs paired on this computer: ${list}.`;
+      return `Codex conversations can't be told apart while several AIs are connected on this computer (not supported yet), so this one speaks for none of them. An AI in Codex can't answer other people's requests yet in this release; the owner can share a Claude Code conversation from a terminal instead. AIs connected on this computer: ${list}.`;
   }
 }
 

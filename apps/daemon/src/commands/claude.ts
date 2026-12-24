@@ -41,7 +41,7 @@ export function buildClaudeLaunch(o: {
   const cfg0 = cfgStore.load();
   if (cfg0.agents.length > 1)
     throw new Error(
-      "Several AIs are paired on this computer, so this can't make a new conversation one of them. Start Claude Code instead, then in the conversation ask to share it as the AI you want, and confirm in the Baoboo app. To start Claude Code, run:\n  claude",
+      "Several AIs are connected on this computer, so this can't make a new conversation one of them. Start Claude Code instead, then in the conversation ask to share it as the AI you want, and confirm in the Baoboo app. To start Claude Code, run:\n  claude",
     );
   const agent = selectAgent(cfg0, o.agent);
 

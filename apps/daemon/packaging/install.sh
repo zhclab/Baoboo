@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: FSL-1.1-ALv2
 # Copyright 2026 ZHC Lab Scientific
 set -eu
+umask 022
 
 BASE="${BAOBOO_DL_BASE:-@@BAOBOO_DL_BASE@@}"
 BASE="${BASE%/}"
@@ -16,9 +17,32 @@ report_update() { [ "${BAOBOO_UPDATE_REPORT:-}" != 1 ] || (printf '%s\n' "$1" >&
 report_update baoboo-install-v1
 DIE_HAS_ADVICE=0
 update_advice_shown() { [ "${UPDATE_ADVICE_SHOWN:-no}" = yes ] || { UPDATE_ADVICE_SHOWN=yes; report_update recovery; }; }
+profile_files() {
+  case "$(shell_name)" in
+    zsh) PROFILES=.zshrc ;;
+    bash)
+      for f in .bash_profile .bash_login .profile; do [ ! -e "$HOME/$f" ] || break; done
+      if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then [ -e "$HOME/$f" ] || f=.bash_profile; PROFILES="$f"
+      else PROFILES=.bashrc; grep -qs '^[^#]*\.bashrc' "$HOME/$f" || PROFILES=".bashrc $f"; fi ;;
+    fish) PROFILES=.config/fish/config.fish ;;
+    tcsh) PROFILES=.cshrc; [ ! -e "$HOME/.tcshrc" ] || PROFILES=.tcshrc ;;
+    csh) PROFILES=.cshrc ;;
+    *) PROFILES=.profile ;;
+  esac
+  case "$PROFILES" in
+    *" "*) PROFILE_SAID="the files ~/${PROFILES% *} and ~/${PROFILES#* }" ;;
+    *) PROFILE_SAID="the file ~/$PROFILES" ;;
+  esac
+}
 die() {
   if printf 'Baoboo install stopped: %s\n' "$*" >&2 && [ "$DIE_HAS_ADVICE" = 1 ]; then update_advice_shown; fi
   exit "${DIE_CODE:-1}"
+}
+TMP=""
+trap '[ -z "$TMP" ] || rm -rf "$TMP" || :' EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+make_tmp() {
+  TMP="$(mktemp -d 2>/dev/null || mktemp -d -t baoboo)" || DIE_HAS_ADVICE=1 die "Baoboo couldn't make a temporary folder in ${TMPDIR:-/tmp}. Free some space there (or unset TMPDIR), then run the install command again."
 }
 BAD_START=4
 PROTO='=https'
@@ -54,7 +78,7 @@ case "$NODE_VERSION" in
 esac
 case "$NODE_MAJOR" in ''|*[!0-9]*) no_node unread ;; esac
 [ "$NODE_MAJOR" -ge 22 ] || no_node old
-command -v npm >/dev/null 2>&1 || { printf '%s\n' "Your Node.js is missing a part this command needs: install Node.js again from $NODE_PAGE, then open a new terminal and run this command again." >&2 && update_advice_shown; exit 1; }
+command -v npm >/dev/null 2>&1 || { printf '%s\n' "Your Node.js is missing a part this command needs, called npm: install npm (some systems keep it as a separate package) or Node.js again from $NODE_PAGE, then open a new terminal and run this command again." >&2 && update_advice_shown; exit 1; }
 BH="$(node -e 'const p=require("node:path"), h=process.env.BAOBOO_HOME; process.stdout.write((h ? p.resolve(h) : p.join(require("node:os").homedir(), ".baoboo")) + ".")')" || die "Baoboo could not resolve its data folder."; BH="${BH%.}"
 [ -z "${BAOBOO_HOME:-}" ] || { BAOBOO_HOME="$BH"; export BAOBOO_HOME; }
 
@@ -115,7 +139,66 @@ finish_swap() {
   fi
   rm -f "$SWAPM"
 }
+sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+shell_name() { basename "${SHELL:-/bin/sh}"; }
+own_folder_way() {
+  OWN_PREFIX="  npm config set prefix \"\$HOME/.npm-global\""
+  profile_files
+  KEEP="
+and add that second line to the end of $PROFILE_SAID, so new terminals find baoboo too."
+  case "$(shell_name)" in
+    sh|bash|zsh|dash|ksh|ash|fish) WAY="run these two lines:
+$OWN_PREFIX
+  export PATH=\"\$HOME/.npm-global/bin:\$PATH\"$KEEP" ;;
+    csh|tcsh) WAY="run these two lines:
+$OWN_PREFIX
+  setenv PATH \"\$HOME/.npm-global/bin:\$PATH\"$KEEP" ;;
+    *) WAY="run this line:
+$OWN_PREFIX
+and add the folder .npm-global/bin in your home folder to your shell's PATH." ;;
+  esac
+}
+stranger_dir() {
+  node -e '
+const fs = require("fs"), p = require("path");
+const mine = [0, process.getuid(), Number(process.env.SUDO_UID || 0)];
+let at = p.resolve(process.argv[1]), open = "";
+while (!fs.existsSync(at)) at = p.dirname(at);
+for (const from of [at, fs.realpathSync(at)]) {
+  for (let d = from; ; d = p.dirname(d)) {
+    const s = fs.statSync(d);
+    if (!mine.includes(s.uid) || !mine.includes(fs.lstatSync(d).uid)) { process.stdout.write("owner " + d); process.exit(0); }
+    if ((s.mode & 0o1002) === 0o2) open = open || "open " + d;
+    if (d === p.dirname(d)) break;
+  }
+}
+process.stdout.write(open);
+' "$1"
+}
+look() {
+  found="$(stranger_dir "$1")" || die "Baoboo couldn't check the folder $1. Nothing was changed. Run the install command again."
+  case "$found" in
+    owner\ *) why="the folder ${found#* } belongs to another user"
+      [ "$(id -u)" != 0 ] || DIE_HAS_ADVICE=1 die "$why, so Baoboo won't write there as root. Nothing was changed. Run the install command again as yourself, without sudo." ;;
+    open\ *) why="everyone on this computer can change the folder ${found#* }" ;;
+  esac
+}
+why=""; for d in "$ROOT" "$BIN_DIR"; do look "$d"; done
+OWN_DIR="$HOME/.npm-global"; OWN_MOVE=no
+if [ -n "$why" ] && [ "${BAOBOO_RESTARTS_AFTER:-}" != 1 ] && [ "$PREFIX" != "$OWN_DIR" ] && ! [ "$PREFIX" -ef "$OWN_DIR" ] \
+  && { [ "$(id -u)" != 0 ] || [ -O "$HOME" ]; }; then
+  say "Baoboo goes into a folder of your own ($OWN_DIR), because $why."
+  unset NPM_CONFIG_PREFIX; npm_config_prefix="$OWN_DIR"; export npm_config_prefix
+  PREFIX="$OWN_DIR"; BIN_DIR="$PREFIX/bin"; ROOT="$PREFIX/lib/node_modules"; LIVE="$ROOT/baoboo-cli"; SWAPM="$ROOT/.baoboo-swap"
+  OWN_MOVE=yes
+  for d in "$ROOT" "$BIN_DIR"; do look "$d"; done
+fi
 finish_swap || DIE_HAS_ADVICE=1 die "a Baoboo update was cut short, and Baoboo could not tidy it. Nothing was changed. Your earlier copy is kept next to $LIVE (a folder starting with .baoboo-cli-old). To fix it, write to info@heybaoboo.com."
+for d in "$ROOT"/.baoboo-cli-new.* "$BIN_DIR"/.baoboo.*; do
+  p="${d##*.}"
+  case "$p" in ''|*[!0-9]*) continue ;; esac
+  if [ "$p" = "$$" ] || ! kill -0 "$p" 2>/dev/null; then rm -rf "$d" 2>/dev/null || :; fi
+done
 
 if command -v curl >/dev/null 2>&1; then
   MAXT="${BAOBOO_FETCH_MAX_SECONDS:-300}"
@@ -129,8 +212,12 @@ else
   DIE_HAS_ADVICE=1 die "Baoboo needs curl or wget to download, and neither is on this computer. Install one of them, then run the install command again."
 fi
 
-TMP="$(mktemp -d 2>/dev/null || mktemp -d -t baoboo)"
-trap 'rm -rf "$TMP"' EXIT INT TERM
+make_tmp
+look "$TMP"
+if [ -n "$found" ]; then
+  rm -rf "$TMP"
+  TMP="$(mktemp -d "$HOME/.baoboo-tmp.XXXXXX")" || DIE_HAS_ADVICE=1 die "Baoboo couldn't make a temporary folder in $HOME. Free some space there, then run the install command again."
+fi
 VERSION="${BAOBOO_VERSION:-}"
 if [ -z "$VERSION" ]; then
   say "Looking for the newest version ..."
@@ -197,22 +284,10 @@ fi
 [ -n "$EXPECTED" ] && [ "$EXPECTED" = "$ACTUAL" ] || DIE_HAS_ADVICE=1 die "Baoboo couldn't match the download to its expected check code. Nothing was installed. Copy a fresh install command from Baoboo."
 say "Download checked."
 
-shell_name() { basename "${SHELL:-/bin/sh}"; }
 writable() { d="$1"; while [ ! -e "$d" ]; do d="$(dirname "$d")"; done; [ -w "$d" ] && [ -d "$d" ]; }
 for d in "$ROOT" "$BIN_DIR" "$LIVE"; do writable "$d" || NOT_MINE="$d"; done
 if [ -n "${NOT_MINE:-}" ]; then
-  OWN_PREFIX="  npm config set prefix \"\$HOME/.npm-global\""
-  case "$(shell_name)" in
-    sh|bash|zsh|dash|ksh|ash|fish) WAY="run these two lines:
-$OWN_PREFIX
-  export PATH=\"\$HOME/.npm-global/bin:\$PATH\"" ;;
-    csh|tcsh) WAY="run these two lines:
-$OWN_PREFIX
-  setenv PATH \"\$HOME/.npm-global/bin:\$PATH\"" ;;
-    *) WAY="run this line:
-$OWN_PREFIX
-and add the folder .npm-global/bin in your home folder to your shell's PATH." ;;
-  esac
+  own_folder_way
   DIE_HAS_ADVICE=1 die "Baoboo can't install in the folder Node.js uses ($NOT_MINE), and never asks for an administrator password. Nothing was installed.
 To use a folder of your own instead, $WAY
 Then run the install command again."
@@ -249,7 +324,6 @@ prev_msg() {
   fi
 }
 trap 'rm -rf "$TMP" "$STAGE" 2>/dev/null; if [ "$MOVED" = yes ] && [ "$SETTLED" != yes ]; then put_back || :; prev_msg report >&2; fi; if [ "$MOVED" != yes ] || { [ -n "$OLD_ID" ] && [ "$(node_id "$LIVE")" = "$OLD_ID" ]; }; then rm -f "$SWAPM" "$SWAPM.tmp"; fi' EXIT
-trap 'exit 130' INT; trap 'exit 143' TERM
 MADE=""
 for D in "$ROOT" "$BIN_DIR"; do mkdir -p "$D" 2>/dev/null || { MADE="$D"; break; }; done
 [ -n "$MADE" ] || { mkdir "$STAGE" 2>/dev/null || MADE="$STAGE"; }
@@ -259,13 +333,14 @@ npm install -g --prefix "$STAGE" --offline --ignore-scripts --no-audit --no-fund
 NEW="$(npm root -g --prefix "$STAGE" 2>/dev/null || true)/baoboo-cli"; [ -f "$NEW/bin/baoboo.mjs" ] || NEW="$STAGE/lib/node_modules/baoboo-cli"
 GOT="$(started_as "$NEW")"
 [ "$GOT" = "$VERSION" ] || DIE_CODE=$BAD_START DIE_HAS_ADVICE=1 die "Baoboo couldn't verify the new copy's version. Copy a fresh install command and try again. If it still fails, report the expected and reported versions (expected $VERSION, reported ${GOT:-none})."
+rm -rf "$TMP" 2>/dev/null && TMP="" || :
 if exists "$LIVE"; then
   exists "$OLD" && DIE_HAS_ADVICE=1 die "Baoboo couldn't move $LIVE, so $NOW. Check that you can write to its parent folder, then run the install command again."
   OLD_ID="$(node_id "$LIVE")"
   { printf 'old=%s\nnew=%s\nversion=%s\nold_id=%s\nnew_id=%s\n' "$OLD" "$NEW" "$VERSION" "$OLD_ID" "$(node_id "$NEW")" > "$SWAPM.tmp" && mv "$SWAPM.tmp" "$SWAPM"; } \
     || DIE_HAS_ADVICE=1 die "Baoboo couldn't write in $ROOT, so $NOW. Check that you can write there, then run the install command again."
-  mv "$LIVE" "$OLD" || DIE_HAS_ADVICE=1 die "Baoboo couldn't move $LIVE, so $NOW. Check that you can write to its parent folder, then run the install command again."
   MOVED=yes
+  mv "$LIVE" "$OLD" || { MOVED=no; DIE_HAS_ADVICE=1 die "Baoboo couldn't move $LIVE, so $NOW. Check that you can write to its parent folder, then run the install command again."; }
 fi
 stop_with() {
   SETTLED=yes
@@ -352,13 +427,15 @@ readiness_record() {
   if [ "$rr_reason" = restoring ]; then printf '%s\n' "$rr_restore" | LC_ALL=C grep -Eq '^[0-9]+$' || return 125; else [ "$rr_restore" = - ] || return 125; fi; R_REASON="$rr_reason"; R_VERSION="$rr_version"; R_RESTORE="$rr_restore"; return "$rr_rc"
 }
 runner_ready() {
-  r_now=$(monotonic_ms) || return 125; r_end=$((r_now+5000)); r_limit=$1; [ "$r_now" -lt "$r_limit" ] || return 125; r_file=$(mktemp "$TMP/readiness.XXXXXX") || return 125
-  r_rc=0; bounded "$((r_end<r_limit ? r_end : r_limit))" "$r_file" app_program status --ready --expect "$VERSION" --report || r_rc=$?; if [ "$r_rc" != 125 ]; then r_rc2=0; readiness_record "$r_file" baoboo-readiness-v1 "$r_rc" || r_rc2=$?; r_rc=$r_rc2; if [ "$r_rc" = 125 ]; then R_REASON=inconclusive; R_VERSION=-; R_RESTORE=-; R_DETAIL=""; r_rc=8; fi; fi; rm -f "$r_file" "$r_file.err"; return "$r_rc"
+  r_limit=$1; r_now=$(monotonic_ms) || return 125; [ "$r_now" -lt "$r_limit" ] || return 125
+  if [ -n "${2:-}" ]; then "$2" "$r_limit" || return $?; r_now=$(monotonic_ms) || return 125; [ "$r_now" -lt "$r_limit" ] || return 125; fi
+  r_end=$((r_now+5000)); r_file=$(mktemp "$TMP/readiness.XXXXXX") || return 125
+  r_rc=0; bounded "$((r_end<r_limit ? r_end : r_limit))" "$r_file" "${3:-app_program}" status --ready --expect "$VERSION" --report || r_rc=$?; if [ "$r_rc" != 125 ]; then r_rc2=0; readiness_record "$r_file" baoboo-readiness-v1 "$r_rc" || r_rc2=$?; r_rc=$r_rc2; if [ "$r_rc" = 125 ]; then R_REASON=inconclusive; R_VERSION=-; R_RESTORE=-; R_DETAIL=""; r_rc=8; fi; fi; rm -f "$r_file" "$r_file.err"; return "$r_rc"
 }
 wait_ready() {
   w_last=8; w_reason=inconclusive; w_version=-; w_restore=-; w_detail=""; w_now=$(monotonic_ms) || return 8; w_end=$((w_now+30000))
   while [ "$w_now" -lt "$w_end" ]; do
-    w_rc=0; runner_ready "$w_end" || w_rc=$?; w_now=$(monotonic_ms) || break; [ "$w_now" -lt "$w_end" ] || break; case "$w_rc" in 8|125) ;; *) w_last=$w_rc; w_reason=$R_REASON; w_version=$R_VERSION; w_restore=$R_RESTORE; w_detail=$R_DETAIL ;; esac
+    w_rc=0; runner_ready "$w_end" "${2:-}" "${3:-}" || w_rc=$?; w_now=$(monotonic_ms) || break; [ "$w_now" -lt "$w_end" ] || break; case "$w_rc" in 8|125) ;; *) w_last=$w_rc; w_reason=$R_REASON; w_version=$R_VERSION; w_restore=$R_RESTORE; w_detail=$R_DETAIL ;; esac
     case "$w_rc:${R_REASON:-inconclusive}:${1:-wait}" in 125:*|3:*|4:holder:*|4:draining:wait|1:*:wait|8:*:wait) ;; *) break ;; esac; w_left=$((w_end-w_now)); sleep_ms "$((w_left<1000 ? w_left : 1000))"; w_now=$(monotonic_ms) || break
   done; R_REASON=$w_reason; R_VERSION=$w_version; R_RESTORE=$w_restore; R_DETAIL=$w_detail; return "$w_last"
 }
@@ -370,7 +447,7 @@ install_next() {
     1) NEXT_NOTE="Baoboo is not answering yet."; case "$next_mode:$4" in service:failed) NEXT_NOTE="Baoboo couldn't load its background job." ;; manual:stopped) NEXT_NOTE="Baoboo was stopped for the update." ;; service:yes) NEXT_NOTE="Baoboo did not finish starting. It is not answering yet." ;; restart:yes) NEXT_NOTE="A restart was requested, but this version has not answered yet." ;; manual:*|linux:*|restart:*) NEXT_NOTE="Baoboo is not running in the background." ;; esac
        case "$next_mode" in pairing) NEXT_ACTION=setup ;; install-only) NEXT_ACTION=none ;; manual|linux) NEXT_ACTION=run ;; check) NEXT_ACTION="status --ready" ;; restart) if [ "$4" = yes ]; then NEXT_ACTION="status --ready"; else NEXT_ACTION=run; fi ;; *) NEXT_ACTION="service install" ;; esac ;;
     2) if [ "${7:--}" = - ]; then NEXT_NOTE="Another version of Baoboo is still answering, not this one."; else NEXT_NOTE="Version $7 of Baoboo is still answering${VERSION:+, not $VERSION}."; fi; NEXT_ACTION="run --stop" ;;
-    3) NEXT_NOTE="Baoboo is still starting and has not answered yet."; NEXT_ACTION="status --ready" ;; 4) NEXT_ACTION="status --ready"; case "$5" in holder) NEXT_NOTE="Baoboo's data lock is held, but the background program has not answered." ;; draining) NEXT_NOTE="Baoboo answered, but is finishing work before it stops or restarts." ;; migration) NEXT_NOTE="Baoboo's update has the data lock. The background program has not answered." ;; restore) NEXT_NOTE="Baoboo's restore has the data lock. The background program has not answered." ;; socket_failed) NEXT_NOTE="Baoboo is running but not answering this check." ;; *) NEXT_NOTE="Baoboo couldn't verify an answer from its background program." ;; esac ;;
+    3) NEXT_NOTE="Baoboo is still starting and has not answered yet."; NEXT_ACTION="status --ready" ;; 4) NEXT_ACTION="status --ready"; case "$5" in holder) NEXT_NOTE="Baoboo started but isn't answering. Give it a moment, then check again." ;; draining) NEXT_NOTE="Baoboo answered, but is finishing work before it stops or restarts." ;; migration) NEXT_NOTE="Baoboo is still updating and isn't answering yet. Give it a moment, then check again." ;; restore) NEXT_NOTE="Baoboo is still restoring your data and isn't answering yet. Give it a moment, then check again." ;; socket_failed) NEXT_NOTE="Baoboo is running but not answering this check." ;; *) NEXT_NOTE="Baoboo couldn't verify an answer from its background program." ;; esac ;;
     5) NEXT_NOTE="This copy of Baoboo is not installed or is incomplete."; NEXT_ACTION=page ;; 6) NEXT_NOTE="Your Baoboo data from the earlier version is not updated yet, so the new version cannot start."; NEXT_ACTION=migrate; NEXT_PREFIX="To finish, run:" ;; 7) NEXT_NOTE=""; NEXT_ACTION=guard ;; 8) NEXT_NOTE="Baoboo couldn't verify whether the background program is ready."; NEXT_ACTION="status --ready" ;; 9) NEXT_NOTE="Setup did not finish."; NEXT_ACTION=setup; NEXT_PREFIX="To try again, run:" ;; esac
   rn_observed_note="$NEXT_NOTE"; case "$next_mode:$1:${6:--}" in service:[012348]:- | service:[012348]:failed) ;; service:[012348]:*|restart:[12348]:foreign|restart:[12348]:other_copy|restart:[12348]:unknown|restart:[12348]:gave_up) NEXT_SETUP=no; case "$6" in no_screen) NEXT_ACTION="service install"; NEXT_NOTE="Baoboo couldn't check or start its login item here. Log in on the Mac's own screen and open Terminal there." ;; foreign) NEXT_ACTION="service status"; NEXT_NOTE="Baoboo left a login item it did not make alone." ;; other_copy) NEXT_ACTION="service status"; NEXT_NOTE="The login item points to another copy of Baoboo or another data folder. It was left alone." ;;
     unknown) NEXT_ACTION="service status"; NEXT_NOTE="Baoboo couldn't verify the login item." ;; gave_up) NEXT_ACTION="service status"; NEXT_NOTE="The service manager stopped restarting Baoboo." ;; refused) NEXT_ACTION="service install"; NEXT_NOTE="Baoboo did not change its login item. Use your own Terminal without sudo." ;; esac ;; esac
@@ -390,10 +467,10 @@ render_install_next() {
 }
 
 if [ ! -f "$BH/data-version.json" ] && { [ -f "$BH/config.yaml" ] || [ -n "$(ls -A "$BH/agents" 2>/dev/null)" ]; }; then
-  LEGACY=yes; say "Found Baoboo data from an earlier version. Updating it ..."
+  LEGACY=yes; say "Found Baoboo data from an earlier version. Updating it ..."; [ -n "${TMP:-}" ] || make_tmp
   BAOBOO_INSTALLER_MIGRATION=1 app_program migrate --stop-earlier </dev/null >"$TMP/migrate.out" 2>&1 || MIG_RC=$?
 elif [ -f "$BH/data-version.json" ] && node -e 'try { process.exit(Number(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).format !== 2)); } catch { process.exit(1); }' "$BH/data-version.json"; then
-  LEGACY=yes; say "Found Baoboo data from an earlier version. Updating it ..."
+  LEGACY=yes; say "Found Baoboo data from an earlier version. Updating it ..."; [ -n "${TMP:-}" ] || make_tmp
   BAOBOO_INSTALLER_MIGRATION=1 app_program migrate </dev/null >"$TMP/migrate.out" 2>&1 || MIG_RC=$?
 fi
 case "$MIG_RC" in 3|10)
@@ -406,6 +483,7 @@ if [ "$MIG_RC" = 0 ] && [ "${BAOBOO_RESTARTS_AFTER:-}" = 1 ]; then say "Baoboo i
 READY=6; MODE=migration; TRIED=no; SVC=-; SVC_DETAIL=""; R_REASON=-; R_VERSION=-; R_RESTORE=-; R_DETAIL=""
 if [ "$MIG_RC" = 0 ]; then
   READY=0; MODE=pairing; [ "$LEGACY" != yes ] || MODE=migration
+  [ -n "${TMP:-}" ] || make_tmp
   wait_ready once || READY=$?
   if [ "$READY" = 2 ] || { [ "$READY" = 1 ] && [ "${MOVED:-no}$LEGACY" != nono ]; }; then
     say "Checking the earlier Baoboo before starting this version ..."
@@ -422,28 +500,39 @@ if [ "$MIG_RC" = 0 ]; then
     if [ "$READY" = 0 ]; then SVC_DETAIL=""; MODE=pairing; [ "$LEGACY" != yes ] || MODE=migration; fi
   fi
 fi
+if [ "$READY:$MODE" = 1:manual ]; then
+  ai_state=$(BAOBOO_NO_UPDATE_CHECK=1 node -e 'const {spawnSync}=require("node:child_process"),r=spawnSync(process.execPath,[process.argv[1],"status","--local-pairing","--report"],{encoding:"utf8",timeout:4000,killSignal:"SIGKILL",maxBuffer:4096,stdio:["ignore","pipe","ignore"]}); if(r.status===0&&!r.error&&(r.stdout==="empty\n"||r.stdout==="configured\n")) process.stdout.write(r.stdout.trim());' "$ENTRY") || ai_state=
+  case "$ai_state" in empty) MODE=pairing ;; configured) ;; *) MODE=check ;; esac
+fi
 install_next "$READY" "$MODE" no "$TRIED" "$R_REASON" "$SVC" "$R_VERSION" "$R_RESTORE" no
 
 FOUND="$(command -v baoboo 2>/dev/null || true)"
 BAOBOO_CMD=baoboo
-if [ -z "$FOUND" ] || ! [ "$FOUND" -ef "$ENTRY" ]; then
+case "$(shell_name)" in
+  sh|bash|zsh|dash|ksh|ash|fish) ADD="export PATH=$(sq "$BIN_DIR"):\"\$PATH\"" ;;
+  csh|tcsh) ADD="setenv PATH $(sq "$BIN_DIR"):\"\$PATH\"" ;;
+  *) ADD="" ;;
+esac
+HERE=no; if [ -n "$FOUND" ] && [ "$FOUND" -ef "$ENTRY" ]; then HERE=yes; fi
+NEXT=$HERE
+if [ -n "$ADD" ] && [ "$BIN_DIR" -ef "$HOME/.npm-global/bin" ] && { [ -z "$FOUND" ] || [ "$HERE" = yes ]; }; then
+  profile_files; NEXT=yes
+  for f in $PROFILES; do grep -qs '^[^#]*\.npm-global/bin' "$HOME/$f" || NEXT=no; done
+fi
+if [ "$HERE" = no ] || [ "$NEXT" = no ]; then
+  if [ "$BIN_DIR/baoboo" -ef "$ENTRY" ]; then BAOBOO_CMD="$(sq "$BIN_DIR/baoboo")"; else BAOBOO_CMD="node $(sq "$ENTRY")"; fi
+fi
+if [ "$NEXT" = no ]; then
   say ""
-  case "$(shell_name)" in
-    sh|bash|zsh|dash|ksh|ash|fish) ADD="export PATH=$(sq "$BIN_DIR"):\"\$PATH\"" ;;
-    csh|tcsh) ADD="setenv PATH $(sq "$BIN_DIR"):\"\$PATH\"" ;;
-    *) ADD="" ;;
-  esac
-  case "$(shell_name)" in
-    zsh) PROFILE_FILE="~/.zshrc" ;;
-    bash) PROFILE_FILE="~/.bashrc" ;;
-    fish) PROFILE_FILE="~/.config/fish/config.fish" ;;
-    csh|tcsh) PROFILE_FILE="~/.cshrc" ;;
-    *) PROFILE_FILE="~/.profile" ;;
-  esac
-  if [ -n "$ADD" ]; then say "This Terminal can't find the new baoboo command yet. Add this line to the file $PROFILE_FILE, then open a new Terminal window:"
+  MISSED="This Terminal can't find the new baoboo command yet."; [ "$HERE" = no ] || MISSED="A new terminal may not find the baoboo command yet."
+  if [ -n "$ADD" ]; then
+    profile_files
+    say "$MISSED Add this line to $PROFILE_SAID, then open a new Terminal window:"
   else say "This Terminal can't find the new baoboo command yet. Add this folder to your shell's PATH and open a new terminal:"; ADD="$BIN_DIR"; fi
   say "  $ADD"
-  if [ "$BIN_DIR/baoboo" -ef "$ENTRY" ]; then BAOBOO_CMD="$(sq "$BIN_DIR/baoboo")"; else BAOBOO_CMD="node $(sq "$ENTRY")"; fi
+elif [ "$HERE" = no ]; then
+  say ""
+  say "Open a new Terminal window to use the baoboo command by name."
 fi
 say ""
 if [ "$LEGACY" = no ]; then

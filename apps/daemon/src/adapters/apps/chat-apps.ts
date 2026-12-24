@@ -157,7 +157,7 @@ export const chatgptDesktop = uiOnly(
   "/Applications/ChatGPT.app",
   [
     "This app can't connect to Baoboo in this release. Run `baoboo connect --list` for local options.",
-    "If the ChatGPT app on this Mac turns out to be the Codex app, connect it this way instead:\n  baoboo connect codex",
+    "If you meant the Codex app, connect it this way instead:\n  baoboo connect codex",
   ],
   {
     external: [],

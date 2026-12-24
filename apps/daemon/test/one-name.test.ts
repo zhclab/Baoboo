@@ -42,11 +42,11 @@ describe("the terminal names the owner's go-ahead like the app", () => {
       "darwin",
     );
     expect(one).toMatch(/^1 friend is waiting for you to allow them/);
-    expect(one).toMatch(/`baoboo allow`/);
+    expect(one).toMatch(/type: baoboo allow$/);
   });
   it("the pairing line names the request and its Connect button", () => {
     expect(WAITING_IN_APP.device).toBe(
-      "Open the pairing request in Baoboo. If its check code matches the one above, click Connect.",
+      "Open the connect request in Baoboo. Check that the first two groups match the start of the code above. Then type the full code on the page and click Connect. If they differ, click Not mine.",
     );
   });
 });

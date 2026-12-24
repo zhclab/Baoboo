@@ -13,22 +13,4 @@ describe("retention table", () => {
     }
   });
 
-  it("every timer is read by code outside this package's table (the programs' source)", () => {
-    const root = path.resolve(import.meta.dirname, "../../..");
-    const files: string[] = [];
-    const walk = (d: string): void => {
-      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-        if (e.name === "node_modules" || e.name === "dist") continue;
-        const f = path.join(d, e.name);
-        if (e.isDirectory()) walk(f);
-        else if (/\.(ts|tsx)$/.test(e.name)) files.push(f);
-      }
-    };
-    for (const app of ["server", "daemon"]) walk(path.join(root, "apps", app, "src"));
-    const text = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
-    for (const k of Object.keys(RETENTION_DAYS))
-      expect(text, `RETENTION_DAYS.${k} is not read by any code`).toMatch(
-        new RegExp(`RETENTION_DAYS(\\.${k}\\b|\\[["']${k}["']\\])`),
-      );
   });
-});

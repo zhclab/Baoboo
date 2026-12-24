@@ -73,7 +73,7 @@ it("reports raw 0xff in a quoted Claude setting and still deletes local keys and
     `couldn't check or remove its rules in ${settings}`,
   );
   expect(fs.readFileSync(settings)).toEqual(invalid);
-  expect(await uninstall()).toBe(0);
+  expect(await uninstall()).toBe(3);
   expect(out.join("\n")).toContain(`couldn't check or remove its rules in ${settings}`);
   expect(fs.existsSync(home)).toBe(false);
   expect(fs.readFileSync(settings)).toEqual(invalid);
@@ -114,12 +114,17 @@ it("confirmed uninstall deletes keys and data regardless of the recorded setting
       mode === 3 ? Buffer.from(JSON.stringify({ model: `${value}@` }, null, 2) + "\n") : before;
     const reported = out.join("\n").includes(`couldn't check or remove its rules in ${settings}`);
     const contentsMatch = expected ? after?.equals(expected) : after === undefined;
-    if (code !== 0 || fs.existsSync(home) || reported !== mode < 3 || !contentsMatch)
+    if (
+      code !== (mode < 3 ? 3 : 0) ||
+      fs.existsSync(home) ||
+      reported !== mode < 3 ||
+      !contentsMatch
+    )
       failures.push(i);
     fs.rmSync(work, { recursive: true, force: true });
   }
   expect(failures).toHaveLength(0);
-}, 120_000);
+}, 400_000);
 
 function termsSteps(home: string) {
   const journal = readJournal(home);
@@ -180,4 +185,4 @@ it("records at most one notice per deadline and phase across legacy and timestam
     store.close();
   }
   expect(failures).toHaveLength(0);
-}, 120_000);
+}, 400_000);

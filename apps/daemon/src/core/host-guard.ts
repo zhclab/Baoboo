@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
 import childProcess from "node:child_process";
+import { channel } from "node:diagnostics_channel";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
+import net from "node:net";
+import tls from "node:tls";
 import os from "node:os";
 import path from "node:path";
 import { testOnlyEnv } from "./buildflags.js";
@@ -426,6 +431,61 @@ function patchChildProcess(): void {
   }
 }
 
+function guardFixtureApi(): void {
+  const publicName = (host: unknown) =>
+    typeof host === "string" && host.toLowerCase().replace(/\.$/, "") === "api.heybaoboo.com";
+  const publicUrl = (v: unknown) =>
+    v instanceof URL
+      ? publicName(v.hostname)
+      : typeof v === "string" && URL.canParse(v) && publicName(new URL(v).hostname);
+  const refused = () => new Error("fixture API guard: refusing the public Baoboo API before DNS");
+  type Address = {
+    host?: string;
+    hostname?: string;
+    servername?: string;
+    origin?: string | URL;
+    method?: string;
+    path?: string;
+  };
+  const blocked = (value: unknown): boolean => {
+    if (!value || typeof value !== "object") return publicName(value) || publicUrl(value);
+    const o = value as Address;
+    return (
+      publicName(o.hostname) ||
+      publicName(o.host?.split(":")[0]) ||
+      publicName(o.servername) ||
+      publicUrl(o.origin) ||
+      publicUrl(o.path) ||
+      (o.method?.toUpperCase() === "CONNECT" && publicName(o.path?.split(":")[0]))
+    );
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (publicUrl(typeof input === "string" || input instanceof URL ? input : input?.url))
+      throw refused();
+    return realFetch(input, init);
+  };
+  for (const [holder, method] of [
+    [http, "request"],
+    [http, "get"],
+    [https, "request"],
+    [https, "get"],
+    [net.Socket.prototype, "connect"],
+    [tls, "connect"],
+  ] as const) {
+    const methods = holder as unknown as Record<string, Fn>;
+    const real = methods[method]!;
+    methods[method] = function (...args) {
+      if ((Array.isArray(args[0]) ? args[0] : args).some(blocked)) throw refused();
+      return real.apply(this, args);
+    };
+  }
+  channel("undici:client:sendHeaders").subscribe((message) => {
+    const { request, socket } = message as { request: Address; socket: net.Socket };
+    if (blocked(request)) socket.destroy(refused());
+  });
+}
+
 export function installHostGuard(cfg: GuardConfig): void {
   const fsAny = fs as unknown as Record<symbol, unknown>;
   const norm: GuardConfig = {
@@ -437,6 +497,7 @@ export function installHostGuard(cfg: GuardConfig): void {
   };
   if (fsAny[INSTALLED]) return;
   fsAny[INSTALLED] = norm;
+  guardFixtureApi();
   const f = fs as unknown as Record<string, unknown>;
   const p = fs.promises as unknown as Record<string, unknown>;
   for (const [name, idx, nf] of WRITE_FNS) {

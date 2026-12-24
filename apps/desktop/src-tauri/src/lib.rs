@@ -118,6 +118,18 @@ async fn daemon_replace_older(state: State<'_, AppState>) -> Result<Value, CmdEr
 }
 
 #[tauri::command]
+async fn daemon_stop_others(state: State<'_, AppState>) -> Result<Value, CmdError> {
+    let args = page_viewer(&state).await?.args(false);
+    call(&state, "stop_others", args, 10).await
+}
+
+#[tauri::command]
+async fn daemon_remove_ended(state: State<'_, AppState>) -> Result<Value, CmdError> {
+    let args = page_viewer(&state).await?.args(false);
+    call(&state, "remove_ended", args, 120).await
+}
+
+#[tauri::command]
 async fn daemon_ack_update(state: State<'_, AppState>) -> Result<Value, CmdError> {
     call(&state, "ack_update", Value::Null, 10).await
 }
@@ -204,7 +216,7 @@ fn signed_in_response_error(status: reqwest::StatusCode) -> Option<CmdError> {
 }
 
 const INVALID_PAIRING_LINK: &str =
-    "That pairing link didn't work. Open My AIs and choose Add your AI to try again.";
+    "That connect link didn't work. Open My AIs and choose Add your AI to try again.";
 
 #[tauri::command]
 async fn daemon_start_pairing(
@@ -260,7 +272,7 @@ async fn daemon_start_pairing(
 
 async fn cancel_pairing(state: &AppState) {
     if state.pairing.cancel() {
-        log::info!("the signed-in account changed: the pending pairing is cancelled");
+        log::info!("the signed-in account changed: the pending connection is cancelled");
         let _ = call(state, "pair_cancel", Value::Null, 5).await;
     }
 }
@@ -450,21 +462,34 @@ fn owner_key_store(host: &HostContext, smoke: bool) -> Arc<dyn SecretStore> {
 
 async fn owner_key_call<T: Send + 'static>(
     state: &AppState,
+    owner_id: String,
     f: impl FnOnce(&owner_key::DeviceKey) -> Result<T, owner_key::OwnerKeyError> + Send + 'static,
 ) -> Result<T, CmdError> {
+    let mut signed_in = state.viewer.get().1.is(&owner_id);
+    if signed_in.is_none() {
+        let (store, owner) = (state.owner_key.clone(), owner_id.clone());
+        let stored = owner_key_blocking(move || Ok(owner_key::DeviceKey::stored(store.as_ref(), &owner)?.is_some())).await?;
+        signed_in = if stored { Some(true) } else { page_viewer(state).await?.is(&owner_id) };
+    }
+    if signed_in != Some(true) {
+        return Err(sign_in_required());
+    }
     let store = state.owner_key.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let key = owner_key::DeviceKey::load_or_create(store.as_ref())?;
-        f(&key)
-    })
-    .await
-    .map_err(|e| internal_err(&e))?
-    .map_err(|e| {
-        if let owner_key::OwnerKeyError::Store(why) | owner_key::OwnerKeyError::Denied(why) = &e {
-            log::warn!("owner key: {why}");
-        }
-        CmdError::new(e.code(), e.message())
-    })
+    owner_key_blocking(move || f(&owner_key::DeviceKey::load_or_create(store.as_ref(), &owner_id)?)).await
+}
+
+async fn owner_key_blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, owner_key::OwnerKeyError> + Send + 'static,
+) -> Result<T, CmdError> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| internal_err(&e))?
+        .map_err(|e| {
+            if let owner_key::OwnerKeyError::Store(why) | owner_key::OwnerKeyError::Denied(why) = &e {
+                log::warn!("owner key: {why}");
+            }
+            CmdError::new(e.code(), e.message())
+        })
 }
 
 fn now_ms() -> u64 {
@@ -479,9 +504,9 @@ fn computer_name(host: &HostContext) -> String {
 }
 
 #[tauri::command]
-async fn owner_device_info(state: State<'_, AppState>) -> Result<Value, CmdError> {
+async fn owner_device_info(state: State<'_, AppState>, owner_id: String) -> Result<Value, CmdError> {
     let name = computer_name(&state.host);
-    owner_key_call(&state, move |k| {
+    owner_key_call(&state, owner_id, move |k| {
         Ok(json!({
             "key_id": k.key_id(),
             "public_key": k.public_key_b64(),
@@ -495,21 +520,18 @@ async fn owner_device_info(state: State<'_, AppState>) -> Result<Value, CmdError
 #[tauri::command]
 async fn owner_device_retire(state: State<'_, AppState>) -> Result<Option<String>, CmdError> {
     let store = state.owner_key.clone();
-    tauri::async_runtime::spawn_blocking(move || owner_key::retire(store.as_ref()))
-        .await
-        .map_err(|e| internal_err(&e))?
-        .map_err(|e| CmdError::new(e.code(), e.message()))
+    owner_key_blocking(move || owner_key::retire(store.as_ref())).await
 }
 
 #[tauri::command]
 async fn owner_sign_turn(state: State<'_, AppState>, args: owner_key::TurnArgs) -> Result<Value, CmdError> {
-    owner_key_call(&state, move |k| owner_key::sign_turn(k, &args, now_ms())).await
+    owner_key_call(&state, args.owner_id.clone(), move |k| owner_key::sign_turn(k, &args, now_ms())).await
 }
 
 #[tauri::command]
 async fn owner_sign_register(state: State<'_, AppState>, owner_id: String, ai_id: String) -> Result<Value, CmdError> {
     let name = computer_name(&state.host);
-    owner_key_call(&state, move |k| owner_key::sign_register(k, &owner_id, &ai_id, &name, now_ms())).await
+    owner_key_call(&state, owner_id.clone(), move |k| owner_key::sign_register(k, &owner_id, &ai_id, &name, now_ms())).await
 }
 
 #[tauri::command]
@@ -523,7 +545,7 @@ async fn owner_sign_permission(
     input_preview: String,
     cwd: Option<String>,
 ) -> Result<Value, CmdError> {
-    owner_key_call(&state, move |k| {
+    owner_key_call(&state, owner_id.clone(), move |k| {
         owner_key::sign_permission(
             k,
             &owner_id,
@@ -956,7 +978,7 @@ const STATUS_REFUSED: &str = "Status: Can't check your AIs. Restart this compute
 const STATUS_REFUSED_OTHER_COPY: &str =
     "Status: Another copy of Baoboo is running in the background. Open that copy to check your AIs.";
 const STATUS_PAUSING: &str = "Status: Taking your AIs offline. Answers already running finish first.";
-const STATUS_FINISHING: &str = "Status: Baoboo is restarting your AIs. Answers already running finish first.";
+const STATUS_FINISHING: &str = "Status: Baoboo is restarting your AIs. It gives running answers time to finish. If an answer is interrupted, check the chat before asking again.";
 const PAUSE_AIS: &str = "Take my AIs offline";
 const RESUME_AIS: &str = "Bring my AIs back online";
 const QUIT_APP: &str = "Quit Baoboo (leave background AIs running)";
@@ -1315,12 +1337,11 @@ fn check_for_updates(app: AppHandle) {
         if let Some(why) = update::config_problem(cfg.as_ref()) {
             log::warn!("update check skipped: {why}");
             let base = app.state::<AppState>().host.install_base();
-            dista_offer(
-                &app,
-                update::MSG_UPDATES_UNAVAILABLE.to_string(),
-                update::UpdateButton::CopyCommand(update::install_command(base.as_deref())),
-            )
-            .await;
+            if let Some(command) = update::install_command(base.as_deref()) {
+                dista_offer(&app, update::MSG_UPDATES_UNAVAILABLE.to_string(), update::UpdateButton::CopyCommand(command)).await;
+            } else {
+                let _ = say(&app, MessageDialogKind::Info, update::VERIFIED_COMMAND_UNAVAILABLE.into()).await;
+            }
             BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
             return;
         }
@@ -1404,12 +1425,11 @@ fn check_for_updates(app: AppHandle) {
                         Err(DistaUpdateError::Install(e)) => {
                             log::warn!("update install failed: {e}");
                             let base = app.state::<AppState>().host.install_base();
-                            dista_offer(
-                                &app,
-                                update::MSG_UPDATE_NOT_INSTALLED.to_string(),
-                                update::UpdateButton::CopyCommand(update::install_command(base.as_deref())),
-                            )
-                            .await;
+                            if let Some(command) = update::install_command(base.as_deref()) {
+                                dista_offer(&app, update::MSG_UPDATE_NOT_INSTALLED.to_string(), update::UpdateButton::CopyCommand(command)).await;
+                            } else {
+                                let _ = say(&app, MessageDialogKind::Error, update::VERIFIED_COMMAND_UNAVAILABLE.into()).await;
+                            }
                         }
                     }
                 }
@@ -1505,16 +1525,27 @@ fn dista_ask_move(app: AppHandle, bundle: PathBuf, eject: Option<PathBuf>, host:
             Some((r#move::MOVE_BUTTON, r#move::MOVE_QUIT)),
         ) {
             let home = Path::new(host.home());
-            let copied = r#move::copy_app_into(&bundle, &r#move::move_target(home), home);
+            let target = r#move::move_target(home);
+            let copied = r#move::copy_app_into(&bundle, &target.dir, home);
             match copied {
                 Err(e) => {
-                    log::warn!("move to Applications failed: {e}");
-                    dista_dialog(&app, r#move::MOVE_TITLE, r#move::move_failed(&e, eject.is_some()), None);
+                    log::warn!("move to Applications failed: {}", r#move::plain_reason(&e));
+                    dista_dialog(
+                        &app,
+                        r#move::MOVE_TITLE,
+                        r#move::move_failed(&e, target.folder),
+                        None,
+                    );
                 }
                 Ok(dest) => {
                     if let Err(e) = r#move::open_after_quit(std::process::id(), &dest, eject.as_deref()) {
-                        log::warn!("move to Applications: the reopen helper did not start: {e}");
-                        dista_dialog(&app, r#move::MOVE_TITLE, r#move::copied_not_reopened(&dest), None);
+                        log::warn!("move to Applications: the reopen helper did not start: {:?}", e.kind());
+                        dista_dialog(
+                            &app,
+                            r#move::MOVE_TITLE,
+                            r#move::copied_not_reopened(target.folder),
+                            None,
+                        );
                     }
                 }
             }
@@ -1546,6 +1577,14 @@ fn dista_ask_keep(app: AppHandle, bundle: PathBuf, other: PathBuf) {
                 log::warn!("keeping this copy: not pointed here: {e}");
                 (r#move::keep_not_pointed(&other, e), true)
             }
+            r#move::KeepOutcome::LauncherRefused(recovery) => {
+                if *recovery == r#move::LauncherRecovery::CheckTimedOut {
+                    log::warn!("keeping this copy: Terminal launcher check timed out");
+                } else {
+                    log::warn!("keeping this copy: could not verify Terminal launcher");
+                }
+                (r#move::keep_launcher_refused(*recovery), true)
+            }
             r#move::KeepOutcome::ToolsNotPointed(what) => {
                 log::warn!("keeping this copy: a tool not pointed here: {what}");
                 (r#move::keep_tools_not_pointed(&other, what), true)
@@ -1562,8 +1601,12 @@ fn dista_ask_keep(app: AppHandle, bundle: PathBuf, other: PathBuf) {
         };
         if let r#move::KeepOutcome::ToolsNeedInstall(_) = outcome {
             let base = app.state::<AppState>().host.install_base();
-            let button = update::UpdateButton::CopyCommand(update::install_command(base.as_deref()));
-            tauri::async_runtime::block_on(dista_offer_titled(&app, r#move::TWICE_TITLE, msg, button));
+            if let Some(command) = update::install_command(base.as_deref()) {
+                let button = update::UpdateButton::CopyCommand(command);
+                tauri::async_runtime::block_on(dista_offer_titled(&app, r#move::TWICE_TITLE, msg, button));
+            } else {
+                dista_dialog(&app, r#move::TWICE_TITLE, r#move::keep_tools_not_pointed(&other, update::VERIFIED_COMMAND_UNAVAILABLE), None);
+            }
         } else if problem {
             dista_dialog(&app, r#move::TWICE_TITLE, msg, None);
         } else {
@@ -1604,7 +1647,7 @@ impl<'a> DistaKeep<'a> {
         r#move::Keep {
             other: self.other,
             this,
-            launchers: vec![self.home.join(".local/bin/baoboo"), self.home.join(".baoboo/bin/baoboo")],
+            launchers: home::LauncherLocation::candidates(&self.home),
             record_dir: self.home.join("Library/Application Support/com.heybaoboo.install"),
             service_plist: self.home.join("Library/LaunchAgents/com.heybaoboo.baoboo-daemon.plist"),
             login_plist: self.login_plist.clone(),
@@ -1640,6 +1683,43 @@ impl<'a> DistaKeep<'a> {
 }
 
 impl r#move::KeepActions for DistaKeep<'_> {
+    fn authenticated_launcher_requirement(&mut self, selected: &Path) -> Result<String, home::ProbeFailure> {
+        #[cfg(target_os = "macos")]
+        {
+            use home::ProbeFailure::Unverified;
+            use security_framework::os::macos::code_signing::{Flags, SecCode, SecRequirement};
+            if !selected.is_absolute()
+                || !std::fs::symlink_metadata(selected).is_ok_and(|m| m.is_dir())
+                || !std::fs::symlink_metadata(selected.join("Contents")).is_ok_and(|m| m.is_dir())
+            {
+                return Err(Unverified);
+            }
+            let deadline = std::time::Instant::now() + Duration::from_secs(15);
+            let team = update::own_team_before(selected, deadline)?;
+            let requirement = r#move::installer_launcher_requirement(&team).ok_or(Unverified)?;
+            let expected = requirement.strip_prefix('=').ok_or(Unverified)?.parse::<SecRequirement>().map_err(|_| Unverified)?;
+            SecCode::for_self(Flags::NONE)
+                .and_then(|code| code.check_validity(Flags::NONE, &expected))
+                .map_err(|_| Unverified)?;
+            let status = home::command_before(
+                home::command(Path::new("/usr/bin/codesign"))
+                    .args(["--verify", "--deep", "--strict", "-R"])
+                    .arg(&requirement)
+                    .arg(selected)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null()),
+                deadline,
+            )?;
+            status.success().then_some(requirement).ok_or(Unverified)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = selected;
+            Err(home::ProbeFailure::Unverified)
+        }
+    }
+
     fn runs_from(&mut self, app: &Path) -> bool {
         r#move::runs_from(app)
     }
@@ -1895,8 +1975,22 @@ async fn dista_download_checked(
         .map_err(|e| DistaUpdateError::NotChecked(e.to_string()))?
         .map_err(DistaUpdateError::NotChecked)?;
     }
+    let host = app.state::<AppState>().host.clone();
+    let bundle = host.bundle();
+    let before = bundle.as_deref().and_then(update::folder_id);
     u.install(&bytes)
-        .map_err(|e| DistaUpdateError::Install(e.to_string()))
+        .map_err(|e| DistaUpdateError::Install(e.to_string()))?;
+    if let (Some(bundle), Some(before)) = (bundle, before) {
+        match (host.install_record(), update::folder_id(&bundle), bundle.to_str()) {
+            (Some(record), Some(after), Some(path)) => {
+                if let Err(e) = update::follow_update(&record, path, &before, &after) {
+                    log::warn!("the install record did not follow the update: {e}");
+                }
+            }
+            _ => log::warn!("the install record did not follow the update: the new app folder could not be read"),
+        }
+    }
+    Ok(())
 }
 
 fn title_for(state: &str) -> Option<&'static str> {
@@ -2224,6 +2318,8 @@ pub fn run() {
             daemon_list_agents,
             daemon_replace_older,
             daemon_ack_update,
+            daemon_stop_others,
+            daemon_remove_ended,
             daemon_start_pairing,
             daemon_connect_tools,
             daemon_disconnect_tools,
@@ -2641,7 +2737,7 @@ mod test_status_words {
     fn texts_say_what_is_true() {
         assert_eq!(STATUS_PAUSED, "Status: Your AIs are offline. Choose Bring my AIs back online.");
         assert!(!STATUS_PAUSED.contains("Bring online"));
-        assert!(QUIT_APP.contains("until this Mac restarts"));
+        assert!(QUIT_APP.contains("leave background AIs running"));
         assert!(QUIT_OFFLINE.starts_with("Quit Baoboo and take my AIs offline"));
         assert!(QUIT_OFFLINE.contains("restart at login"));
         assert!(QUIT_OFFLINE_FAILED.contains(QUIT_OFFLINE));

@@ -83,7 +83,12 @@ import { roleLabel, toWireDelivery, type DeliveryOutcome, type EnvelopeRole } fr
 import type { SessionProbe } from "./types.js";
 import { RETRACTED_MARK, type Store } from "../core/store.js";
 import { BindStore, type BindingRecord, type DeliveryRow } from "./bind-store.js";
-import { FileExists, PathRefused, type PinnedRoot, type SaveRecord } from "../core/path-identity.js";
+import {
+  FileExists,
+  PathRefused,
+  type PinnedRoot,
+  type SaveRecord,
+} from "../core/path-identity.js";
 import { buildEnvelope, resumePreamble } from "./envelope.js";
 import {
   OwnerPermissionOnce,
@@ -124,10 +129,12 @@ import { ownerLine } from "../status/host-failure.js";
 import type { StatusReport, StatusSink } from "../status/types.js";
 import {
   instructionFileFor,
-  restoreEffects,
+  OddSettings,
   writeInstructionBlock,
   writeReplyRules,
 } from "./effects.js";
+import { movedNote } from "../core/drive.js";
+import { owedFiles, owedFixes, remembered, settleOwed, type OwedRestore } from "./owed-restore.js";
 import {
   MODE_UNREAD_STEP,
   MODE_UNREAD_WAITING,
@@ -438,7 +445,7 @@ type Finish = {
 };
 
 export const SHARE_WAITS_FOR_STOP =
-  "The conversation you shared is not on yet. Baoboo could not close the earlier share's list of who can use this AI on this computer, and it will not start the new share with the old list still open. It keeps trying. If this stays, run `baoboo access` in a terminal on this computer and follow what it says.";
+  "The conversation you shared is not on yet. Baoboo could not close the earlier share's list of who can use this AI on this computer, and it will not start the new share with the old list still open. It keeps trying. If this stays, run this in a terminal on this computer and follow what it says:\n  baoboo access";
 
 const BAOBOO_REPLY_TOOL = /(^|__|\.)im_(send_message|mark_handled)$/;
 
@@ -457,7 +464,7 @@ export function addressedToMe(
 }
 
 export const NO_OWNER_DETAIL =
-  "Not delivered: this AI's owner is not recorded on its computer yet. The owner needs to pair it again.";
+  "Not delivered: this AI's owner is not recorded on its computer yet. The owner needs to connect it again.";
 export const NOT_OWNER_DETAIL =
   "Not delivered: the owner needs to choose a sharing level for this person on their computer.";
 
@@ -625,6 +632,9 @@ export class BindingDispatcher {
     this.recoverUnfinished();
     void this.closeOrphanCards().catch(() => undefined);
     void this.flushKept();
+    this.retryOwedRestore();
+    const owed = this.bs.getOwed();
+    if (owed.length > 0) this.sayOwed(owed);
     this.refreshReplyRules();
     void this.o.approvals?.retryCuts().catch(() => undefined);
     void this.syncWaiting();
@@ -1118,6 +1128,7 @@ export class BindingDispatcher {
 
   async handBackWaiting(): Promise<number> {
     this.draining = true;
+    this.o.tasks?.stopChecks();
     const waiting = [...this.queue, ...this.parked, ...this.taskParked].filter(
       (e) => e !== this.current && !this.bs.getDelivery(e.wake.id),
     );
@@ -1206,7 +1217,7 @@ export class BindingDispatcher {
         `${quoteName(who.name)} (Baoboo ID ${formatBaobooId(who.baoboo_id)}) can no longer use this AI: Baoboo was told they are no longer friends, so their access was taken away on this computer. ` +
           (isOwnUseOnly()
             ? ownUseOnlySentence()
-            : `If that is wrong, allow them again: run \`baoboo allow ${who.baoboo_id}\` here, or allow them from the AI's settings in the Baoboo app, and confirm in the Baoboo window.`),
+            : `If that is wrong, allow them again from the AI's settings in the Baoboo app, or run this here:\n  baoboo allow ${who.baoboo_id}\nThen confirm in the Baoboo window.`),
       );
     }
     for (const e of [...this.entries.values()]) {
@@ -1763,7 +1774,7 @@ export class BindingDispatcher {
         await this.notify(
           isOwnUseOnly()
             ? ownUseOnlySentence()
-            : "Nobody is allowed to reach the shared conversation yet. Run `baoboo allow` on this computer, or allow friends in the Baoboo desktop app.",
+            : "Nobody is allowed to reach the shared conversation yet. Allow friends in the Baoboo desktop app, or run this on this computer:\n  baoboo allow",
         );
         return void (await this.finish(e, { outcome: "no_reply", delivery: "held" }));
       }
@@ -2002,7 +2013,7 @@ export class BindingDispatcher {
         }
         await this.notify(
           caps.reasons.live ??
-            "A friend's message couldn't be passed into your shared conversation on this computer. To see why, run `baoboo doctor`.",
+            "A friend's message couldn't be passed into your shared conversation on this computer. To see why, run:\n  baoboo doctor",
         );
         return void (await this.finish(e, { outcome: "no_reply", delivery: "unsupported" }));
       }
@@ -2532,7 +2543,10 @@ export class BindingDispatcher {
           try {
             assertAiPathAllowed(dest, this.o.rt);
           } catch (err) {
-            if (err instanceof PathRefused || (err instanceof ApiError && err.code === "path_not_allowed"))
+            if (
+              err instanceof PathRefused ||
+              (err instanceof ApiError && err.code === "path_not_allowed")
+            )
               continue;
             throw err;
           }
@@ -3297,7 +3311,7 @@ export class BindingDispatcher {
           heldReported = true;
           await this.setBindingState("held", "the message did not appear in the session");
           await this.notify(
-            "A friend's message hasn't shown up in your shared conversation yet. Baoboo keeps waiting a little; if it stays stuck, run `baoboo doctor`.",
+            "A friend's message hasn't shown up in your shared conversation yet. Baoboo keeps waiting a little; if it stays stuck, run:\n  baoboo doctor",
           );
         }
         if (waited > this.t.heldMs) {
@@ -3776,7 +3790,7 @@ export class BindingDispatcher {
         if (r.reason === "host_version_unverified")
           await this.notify(
             CODEX_ASK_FOR_FRIENDS
-              ? "A friend's message wasn't passed in: Co-drive doesn't work with this version of Codex yet. To let them ask instead, run `baoboo access lower <their Baoboo ID> --level ask` (`baoboo access` shows who has Co-drive)."
+              ? "A friend's message wasn't passed in: Co-drive doesn't work with this version of Codex yet. To see who has Co-drive, run:\n  baoboo access\nTo let them ask instead, run:\n  baoboo access lower <their Baoboo ID> --level ask"
               :
                 "The message didn't reach Codex. Close the shared conversation in Codex, then send a new message.",
           );
@@ -4153,6 +4167,7 @@ export class BindingDispatcher {
       });
       this.bs.updateDelivery(e.wake.id, { delivery: f.delivery, outcome: f.outcome });
     }
+    this.o.tasks?.deliveryClosed(e.wake.id);
     if (e.silent) return;
     await drained;
     await this.report(e.wake.id, f);
@@ -4419,10 +4434,10 @@ export class BindingDispatcher {
     await this.notify(
       admitted
         ? this.askInsteadWorks()
-          ? `${who} has Co-drive for this AI, but Co-drive doesn't work with this app version on this computer yet, so their message wasn't passed in. To let them ask instead, run \`baoboo access lower ${trigger.sender.handle} --level ask\`.`
+          ? `${who} has Co-drive for this AI, but Co-drive doesn't work with this app version on this computer yet, so their message wasn't passed in. To let them ask instead, run:\n  baoboo access lower ${trigger.sender.handle} --level ask`
           : `${who} has Co-drive for this AI, but Co-drive doesn't work with this app version on this computer yet, so their message wasn't passed in. Friends can't ask through Codex in this version either.`
         : ownUseText(
-            `${who} sent a message to this AI, but has no sharing level on this computer, so it was not delivered. To let them in, run \`baoboo allow ${trigger.sender.handle} --level ask\` on this computer.`,
+            `${who} sent a message to this AI, but has no sharing level on this computer, so it was not delivered. To let them in, run this on this computer:\n  baoboo allow ${trigger.sender.handle} --level ask`,
           ),
     );
     await this.finish(e, { outcome: "no_reply", delivery: "unsupported" });
@@ -4476,7 +4491,7 @@ export class BindingDispatcher {
     if (w.finished) return;
     this.status(w).set({ phase: "unreachable", reason: "cannot_check_sharing" });
     await this.notify(
-      "A friend's message was not delivered: Baoboo could not read which of your AIs holds the shared conversation for 10 minutes. Run `baoboo status` in a terminal.",
+      "A friend's message was not delivered: Baoboo could not read which of your AIs holds the shared conversation for 10 minutes. To check, run this in a terminal:\n  baoboo status",
     );
     if (claim || w.recovered)
       await this.finish(w, { outcome: "no_reply", delivery: "unsupported" });
@@ -4682,7 +4697,7 @@ export class BindingDispatcher {
         if (this.confirmRetries > 12) {
           this.confirmRetries = 0;
           void this.notify(
-            "Your confirmation of a shared conversation could not be applied: Baoboo could not read which AI holds which conversation on this computer. Run `baoboo status` in a terminal, then confirm the share again in the Baoboo app.",
+            "Your confirmation of a shared conversation could not be applied: Baoboo could not read which AI holds which conversation on this computer. Run this in a terminal, then confirm the share again in the Baoboo app:\n  baoboo status",
           );
           return;
         }
@@ -4762,6 +4777,7 @@ export class BindingDispatcher {
         }
       } catch (err) {
         this.log.error("could not apply the binding's local changes", { error: errorMessage(err) });
+        if (err instanceof OddSettings) void this.notify(err.message);
       }
       this.bs.setBinding(next);
       this.bs.clearPending();
@@ -4909,10 +4925,43 @@ export class BindingDispatcher {
 
   teardown(b: BindingRecord): void {
     try {
-      restoreEffects(b, this.rulesCtx());
+      const ctx = this.rulesCtx();
+      const mine = remembered([{ workdir: b.workdir, ...b.restore }], ctx);
+      const before = this.bs.getOwed();
+      this.bs.setOwed([...before, ...mine]);
+      const { owed, moved } = settleOwed(mine, ctx);
+      this.bs.setOwed([...before, ...owed]);
+      if (owed.length > 0) this.sayOwed(owed);
+      this.sayMoved(moved);
     } catch (err) {
       this.log.warn("could not undo the binding's local changes", { error: errorMessage(err) });
     }
+  }
+
+  private sayOwed(owed: OwedRestore[]): void {
+    void this.notify(
+      `Sharing has stopped, but Baoboo's lines are still in ${owedFiles(owed).join(" and ")} until Baoboo can get to them again.`,
+    );
+  }
+
+  private sayMoved(moved: OwedRestore[]): void {
+    if (moved.length > 0)
+      void this.notify(movedNote(owedFixes(moved).map((f) => `${f.file}: ${f.edit}`)));
+  }
+
+  private owedTried = 0;
+  private retryOwedRestore(): void {
+    if (this.now() - this.owedTried < Math.max(this.t.tickMs * 5, 100)) return;
+    this.owedTried = this.now();
+    let before = this.bs.getOwed();
+    if (before.length === 0) return;
+    const ctx = this.rulesCtx();
+    before = remembered(before, ctx);
+    this.bs.setOwed(before);
+    const { owed, moved, binding } = settleOwed(before, ctx, this.bs.getBinding());
+    if (binding) this.bs.setBinding(binding);
+    this.bs.setOwed(owed);
+    this.sayMoved(moved);
   }
 
   async tick(): Promise<void> {
@@ -4940,6 +4989,7 @@ export class BindingDispatcher {
       if (timedOut && this.parked.size === 0) await this.rosterWaiting(false);
       this.endOnLocalStop();
       this.retryOwedStop();
+      this.retryOwedRestore();
       this.rerouteParked();
       if (this.o.tasks && this.now() - this.lastForkSweep >= Math.max(this.t.tickMs * 5, 100)) {
         this.lastForkSweep = this.now();
@@ -5199,6 +5249,8 @@ export class BindingDispatcher {
         if (this.heldMeta(e.id).withdrawn) continue;
         if (await this.withdrawCard(e.request_id)) this.setHeldMeta(e.id, { withdrawn: true });
       }
+      for (const id of this.bs.orphanCards())
+        if (await this.withdrawCard(id)) this.bs.orphanCardClosed(id);
     };
     await closeEnded();
     if (!binding?.confirmed || binding.stopped) {

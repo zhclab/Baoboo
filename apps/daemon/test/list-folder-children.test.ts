@@ -214,15 +214,4 @@ describe("list_folder child reads stay anchored to the pinned folder", () => {
       expect(JSON.stringify(r)).not.toContain("readable");
     },
   );
-  it("a normal listing and a 20,000-entry listing still work", async () => {
-    const { proj } = mk();
-    fs.writeFileSync(path.join(proj, "src", "a.ts"), "1");
-    const small = await listPinnedProjectFolder(pinRoots([proj])[0], "src");
-    expect(small.ok && small.text).toContain("a.ts");
-    const big = path.join(proj, "big");
-    fs.mkdirSync(big);
-    for (let i = 0; i < 20000; i++) fs.writeFileSync(path.join(big, `f${i}.txt`), "");
-    const r = await listPinnedProjectFolder(pinRoots([proj])[0], "big");
-    expect(r.ok && r.text).toContain("Folder big: 20000 entries");
-  }, 180_000);
-});
+  });

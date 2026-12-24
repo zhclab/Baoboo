@@ -4,6 +4,25 @@ import { CONNECT_SAME_AI } from "./reconnect.js";
 import { ApiError, DaemonOfflineError } from "../api/errors.js";
 import { errorMessage } from "./util.js";
 
+export function canShowLocalAiSelectors(o: {
+  command?: string;
+  args: readonly string[];
+  terminal: boolean;
+  ownerTerminal: () => boolean;
+}): boolean {
+  if (
+    !o.terminal ||
+    o.command !== "share" ||
+    o.args.some((arg) => /^--(?:json|report|this-conversation)(?:=|$)/.test(arg))
+  )
+    return false;
+  try {
+    return o.ownerTerminal();
+  } catch {
+    return false;
+  }
+}
+
 const BY_CODE: Record<string, string> = {
   daemon_offline:
     "Baoboo can't reach its server right now. Check your internet connection, then try again.",
@@ -98,7 +117,7 @@ const isCertificateError = (e: unknown): boolean => {
 export const isCertificateRefusal = (e: unknown): boolean =>
   e instanceof DaemonOfflineError && /security certificate was not accepted/.test(e.what);
 const CERTIFICATE =
-  "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run `baoboo doctor`.";
+  "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run: baoboo doctor";
 const CONNECTION =
   "Baoboo could not get an answer over the internet. Check your internet connection, then try again; if it keeps happening, run this to see what is wrong:\n  baoboo doctor";
 const DOCTOR =
@@ -118,7 +137,7 @@ export function cliErrorText(e: unknown): string {
   const raw = (e instanceof DaemonOfflineError ? e.what : errorMessage(e)).trim();
   if ((e as { code?: unknown } | null)?.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
     const opt = /'?(--?[A-Za-z][\w-]*)/.exec(raw)?.[1];
-    return `Baoboo doesn't know the option ${opt ?? "you typed"}. Run \`baoboo --help\` to see the options.`;
+    return `Baoboo doesn't know the option ${opt ?? "you typed"}. To see the options, run: baoboo --help`;
   }
   const byCode =
     knownErrorText(e) ?? (e instanceof ApiError && e.status >= 500 ? BY_CODE.internal : undefined);

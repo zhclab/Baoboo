@@ -11,7 +11,7 @@ describe("(6H row 117): a refused certificate points at the date, not the intern
     });
     const t = cliErrorText(e);
     expect(t).toBe(
-      "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run `baoboo doctor`.",
+      "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run: baoboo doctor",
     );
     expect(t).not.toMatch(/internet/i);
   });
@@ -26,7 +26,7 @@ describe("(6H row 117): a refused certificate points at the date, not the intern
       `Adding an AI did not finish. ${t}`,
     );
     expect(t).toBe(
-      "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run `baoboo doctor`.",
+      "Baoboo couldn't verify its server. Check this computer's date and time. If they're right, run: baoboo doctor",
     );
   });
 });

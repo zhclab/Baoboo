@@ -210,6 +210,23 @@ describe("setup and the pre-allow", () => {
     expect(r.text).not.toContain("choose Yes");
   });
 
+  it("setup names the settings file and every rule it added, and the doc does too", async () => {
+    const r = await run({
+      over: { preAllow: () => "added", preAllowFile: () => "/elsewhere/settings.json" },
+    });
+    const doc = fs.readFileSync(
+      new URL("../../../docs/WHAT_BAOBOO_READS_AND_WRITES.md", import.meta.url),
+      "utf8",
+    );
+    expect(r.text).toContain("/elsewhere/settings.json");
+    for (const rule of PRE_ALLOWED_TOOLS) {
+      expect(r.text).toContain(rule);
+      expect(doc).toContain(rule);
+    }
+    for (const name of ["claude-preallow.json", "folder-rules.json", "host-locations.json"])
+      expect(doc).toContain(name);
+  });
+
   it("not possible (settings unreadable): the 'choose Yes' line stays", async () => {
     const r = await run({ over: { preAllow: () => "unreadable" } });
     expect(r.text).toContain("choose Yes");

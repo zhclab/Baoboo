@@ -36,7 +36,8 @@ function rawRows(file: string): { doc: YAML.Document; rows: RawRow[] } | undefin
   return { doc, rows };
 }
 
-const desiredOk = (r: RawRow): boolean => r.desired === "running" || r.desired === "stopped";
+const desiredOk = (r: RawRow): boolean =>
+  r.desired === "running" || r.desired === "stopped" || r.desired === "away";
 
 const hostOk = (h: unknown): h is string =>
   typeof h === "string" && AgentConfigSchema.shape.host.safeParse(h).success;

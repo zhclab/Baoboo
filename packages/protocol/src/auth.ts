@@ -76,6 +76,7 @@ export const FINGERPRINT_RE = /^(?:[0-9a-f]{4}:){7}[0-9a-f]{4}$/;
 export const FingerprintSchema = z
   .string()
   .regex(FINGERPRINT_RE, "expected 8 colon-separated hex groups");
+export const PENDING_DEVICE_FINGERPRINT_PLACEHOLDER = "0000:0000:0000:0000:0000:0000:0000:0000";
 export const NonceSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{43}$/, "expected a 32-byte base64url nonce");
@@ -123,27 +124,36 @@ export const DeviceStatusSchema = z.enum(DEVICE_STATUSES);
 export const DeviceStatusTolerantSchema = tolerantEnum(DEVICE_STATUSES);
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
 
-export const DeviceSchema = z.object({
-  id: IdSchema,
-  actor_id: IdSchema,
-  name: z.string().nullable(),
-  platform: z.string().nullable(),
-  driver: z.string(),
-  fingerprint: FingerprintSchema,
-  status: DeviceStatusTolerantSchema,
-  last_seen_at: TimestampSchema.nullable(),
-  created_at: TimestampSchema,
-  age_ms: z.number().int().nonnegative().optional(),
-  removed_by: z.literal("device").optional(),
-  host: z
-    .object({
-      name: z.string(),
-      version: z.string().nullable(),
-      platform: z.string(),
-      reported_at: TimestampSchema,
-    })
-    .optional(),
-});
+export const DeviceSchema = z
+  .object({
+    id: IdSchema,
+    actor_id: IdSchema,
+    name: z.string().nullable(),
+    platform: z.string().nullable(),
+    driver: z.string(),
+    fingerprint: FingerprintSchema.or(z.string().regex(/^[0-9a-f]{4}:[0-9a-f]{4}$/)),
+    check_code_prefix: z
+      .string()
+      .regex(/^[0-9a-f]{4}:[0-9a-f]{4}$/)
+      .optional(),
+    status: DeviceStatusTolerantSchema,
+    last_seen_at: TimestampSchema.nullable(),
+    created_at: TimestampSchema,
+    age_ms: z.number().int().nonnegative().optional(),
+    removed_by: z.literal("device").optional(),
+    host: z
+      .object({
+        name: z.string(),
+        version: z.string().nullable(),
+        platform: z.string(),
+        reported_at: TimestampSchema,
+      })
+      .optional(),
+  })
+  .refine((d) => d.status === "pending_confirm" || FINGERPRINT_RE.test(d.fingerprint), {
+    path: ["fingerprint"],
+    message: "expected a full settled device fingerprint",
+  });
 export type Device = z.infer<typeof DeviceSchema>;
 
 

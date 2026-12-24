@@ -8,8 +8,15 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { bakeInstaller, make } from "../make-install-files.mjs";
-import { safeBake, safeEnv, safePath, stubRemaining } from "./host-safe.mjs";
+import { make } from "../make-install-files.mjs";
+import {
+  safeBake,
+  safeEnv,
+  safePath,
+  stubRemaining,
+  signStandIn,
+  bakeSigned,
+} from "./host-safe.mjs";
 import { rawPublicKey } from "../../../apps/daemon/scripts/lib/release-sign.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +52,7 @@ function standInApp(dir, version, nodeBody = "") {
     { mode: 0o755 },
   );
   fs.writeFileSync(path.join(app, "Contents/Resources/sidecar/main.mjs"), "// stand-in\n");
-  return app;
+  return signStandIn(app);
 }
 
 function release(version, nodeBody) {
@@ -55,6 +62,7 @@ function release(version, nodeBody) {
     out,
     version,
     base: "http://127.0.0.1:1",
+    mode: "rehearsal",
     app: standInApp(dir, version, nodeBody),
     arch: "universal",
     signingKey: key,
@@ -360,7 +368,9 @@ describe.skipIf(process.platform !== "darwin")("the one-step install command", (
     expect(r.out).toContain("Couldn't add the Terminal command");
     expect(r.out).not.toContain("Added the baoboo command");
     expect(r.out).toContain("Open Baoboo from");
-    expect(nodeLog(home)).toBe("");
+    expect(nodeLog(home).split("\n").filter(Boolean)).toEqual([
+      expect.stringMatching(/^1\.2\.3\|[^|]*\/Contents\/Resources\/sidecar\/main\.mjs setup\|/),
+    ]);
   });
 
   it("reports a failed removal record write and still runs setup", () => {
@@ -581,7 +591,7 @@ describe.skipIf(process.platform !== "darwin")("the one-step install command", (
   });
 
   const stubbed = (stub) => {
-    const baked = bakeInstaller(SCRIPT, { base, keys: KEYS });
+    const baked = bakeSigned(SCRIPT, { base, keys: KEYS });
     expect(baked).toContain("/bin/launchctl bootout");
     return stubRemaining(baked.replaceAll("/bin/launchctl bootout", `'${stub}' bootout`));
   };

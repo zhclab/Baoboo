@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: FSL-1.1-ALv2
-// Copyright 2026 ZHC Lab Scientific
+// SPDX-License-Identifier: Unicode-3.0
+// Copyright 1991-2026 Unicode, Inc.
 export const CONFUSABLES_LATIN_VERSION = "18.0.0";
 export const CONFUSABLES_LATIN =
   "2028=20 2029=20 3000=20 1680=20 2002=20 2003=20 2004=20 2005=20 2006=20 2008=20 2009=20 200a=20 " +

@@ -72,7 +72,7 @@ export class DeviceKeyError extends Error {
 }
 
 export function lostKeyStep(handle: string): string {
-  return `Run \`baoboo ai remove ${handle}\` to take it off this computer. Then open ${formatBaobooId(handle)} in My AIs in the Baoboo app, remove the old computer under Settings, ${CONNECT_ANOTHER.replace("choose Settings, then ", "choose ")}. ${LINUX_SETUP_KEY}`;
+  return `To take it off this computer, run:\n  baoboo ai remove ${handle}\nThen open ${formatBaobooId(handle)} in My AIs in the Baoboo app, remove the old computer under Settings, ${CONNECT_ANOTHER.replace("choose Settings, then ", "choose ")}. ${LINUX_SETUP_KEY}`;
 }
 
 export function loadDeviceKey(file: string): DeviceKey {

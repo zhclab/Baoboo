@@ -37,13 +37,13 @@ export function refusalText(r: TeamRefusal, to = ""): string {
     case "team_set_incomplete":
       return "The owner's My team confirmation isn't fully saved on this computer, so nothing was handed over. Tell the owner to confirm My team again in the Baoboo app.";
     case "not_your_session":
-      return "This conversation is not an AI paired on this computer, so it can't hand work to the owner's My team. Ask from a conversation of a paired AI.";
+      return "This conversation is not an AI connected on this computer, so it can't hand work to the owner's My team. Ask from a conversation of a connected AI.";
     case "started_by_baoboo":
       return "Work that Baoboo started can't hand work to the owner's My team from here. Do this part yourself.";
     case "cannot_tell_session":
-      return "Baoboo can't confirm which paired AI this conversation is right now, so nothing was handed over. Try again in a moment.";
+      return "Baoboo can't confirm which connected AI this conversation is right now, so nothing was handed over. Try again in a moment.";
     case "unknown_member":
-      return "Baoboo found no AI paired on this computer with that ID. Ask the owner for its Baoboo ID (shown in My team), or pick another AI from My team.";
+      return "Baoboo found no AI connected on this computer with that ID. Ask the owner for its Baoboo ID (shown in My team), or pick another AI from My team.";
     case "same_ai":
       return "An AI can't hand work to itself. Do this part yourself, or pick another AI from My team.";
     case "member_offline":

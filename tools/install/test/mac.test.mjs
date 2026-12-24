@@ -10,8 +10,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { bakeInstaller, make } from "../make-install-files.mjs";
-import { stubRemaining, safePath } from "./host-safe.mjs";
+import { make } from "../make-install-files.mjs";
+import { NOT_FOUND, stubRemaining, safePath, signStandIn, bakeSigned } from "./host-safe.mjs";
 import { rawPublicKey } from "../../../apps/daemon/scripts/lib/release-sign.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +49,7 @@ function standInApp(dir, version, body) {
     { mode: 0o755 },
   );
   fs.writeFileSync(path.join(app, "Contents/Resources/sidecar/main.mjs"), "// stand-in\n");
-  return app;
+  return signStandIn(app);
 }
 const STOPS = 'case "$*" in *" run --stop") pkill -f -- "$0 $1 run\\$" || true ;; esac';
 const DELETES = `case "$*" in *" uninstall"*)
@@ -66,6 +66,7 @@ function release(version, body = `${STOPS}\n${DELETES}`) {
     out,
     version,
     base: "http://127.0.0.1:1",
+    mode: "rehearsal",
     app: standInApp(fs.mkdtempSync(path.join(root, `src-${version}-`)), version, body),
     arch: "universal",
     signingKey: key,
@@ -74,6 +75,8 @@ function release(version, body = `${STOPS}\n${DELETES}`) {
   return out;
 }
 
+const STOPPED_HINT =
+  "Baoboo was stopped for this update. Paste the verified install command from the Baoboo Add page to try again.";
 const docroot = path.join(root, "docroot.txt");
 const publish = (dir) => fs.writeFileSync(docroot, dir);
 let server, base, r1;
@@ -105,9 +108,10 @@ function newHome() {
     path.join(home, "fake-security"),
     `#!/bin/sh
 echo "$*" >> "$HOME/security.log"
+item="$HOME/kc-item"; case "$3" in *.owner-device) item="$HOME/kc-device" ;; esac
 case "$1" in
-  find-generic-password) [ ! -f "$HOME/kc-rc" ] || exit "$(cat "$HOME/kc-rc")"; [ -e "$HOME/kc-item" ] && exit 0; exit 44 ;;
-  delete-generic-password) [ -e "$HOME/kc-keep" ] && exit 1; rm -f "$HOME/kc-item"; exit 0 ;;
+  find-generic-password) [ ! -f "$HOME/kc-rc" ] || exit "$(cat "$HOME/kc-rc")"; [ -e "$item" ] && exit 0; echo "${NOT_FOUND}" >&2; exit 44 ;;
+  delete-generic-password) [ -e "$HOME/kc-keep" ] && exit 1; [ -e "$item" ] || { echo "${NOT_FOUND}" >&2; exit 44; }; rm -f "$item"; exit 0 ;;
 esac
 exit 0
 `,
@@ -123,7 +127,7 @@ function install(home, o = {}) {
     `#!/bin/sh\necho "$@" >> '${path.join(home, "launchctl.log")}'\nexit 0\n`,
     { mode: 0o755 },
   );
-  const baked = bakeInstaller(SCRIPT, { base, keys: KEYS });
+  const baked = bakeSigned(SCRIPT, { base, keys: KEYS });
   if (!baked.includes("/bin/launchctl bootout"))
     throw new Error("the installer no longer calls /bin/launchctl bootout");
   fs.writeFileSync(
@@ -219,7 +223,7 @@ describe.skipIf(process.platform !== "darwin")(
         expect(log).toContain(`1.2.3|${main(home)} run --stop`);
         expect(bg.alive()).toBe(false);
         expect(r.out).toContain(
-          `Baoboo was stopped for the update. To start it again, run:\n  '${launcher(home)}' run`,
+          `Your AIs paused for the update. Open Baoboo from ${path.dirname(app(home))} (or Spotlight) to wake them up.`,
         );
       } finally {
         bg.stop();
@@ -238,9 +242,8 @@ describe.skipIf(process.platform !== "darwin")(
         publish(r1);
         expect(r.code, r.out).toBe(1);
         expect(bg.alive()).toBe(false);
-        expect(r.out).toContain(
-          `Baoboo was stopped for this update. To start it again (the old version), run:\n  '${node(home)}' '${main(home)}' run`,
-        );
+        expect(r.out).toContain(STOPPED_HINT);
+        expect(r.out).not.toContain(node(home));
         expect(read(path.join(app(home), "Contents/Info.plist"))).toContain(
           "<string>1.2.3</string>",
         );
@@ -281,16 +284,15 @@ describe.skipIf(process.platform !== "darwin")(
         expect(fs.existsSync(mark), out).toBe(true);
         c.kill("SIGTERM");
         await end;
-        expect(out).toContain(
-          `Baoboo was stopped for this update. To start it again (the old version), run:\n  '${node(home)}' '${main(home)}' run`,
-        );
+        expect(out).toContain(STOPPED_HINT);
+        expect(out).not.toContain(node(home));
       } finally {
         publish(r1);
         bg.stop();
       }
     });
 
-    it("review 2: a signal while the first download is stalled ends the run with 143 and no shell error", async () => {
+    it("a signal while the first download is stalled ends the run with 143 and no shell error", async () => {
       const home = newHome();
       const stall = net.createServer(() => {});
       await new Promise((ok) => stall.listen(0, "127.0.0.1", ok));
@@ -299,7 +301,7 @@ describe.skipIf(process.platform !== "darwin")(
         fs.writeFileSync(
           script,
           stubRemaining(
-            bakeInstaller(SCRIPT, { base: `http://127.0.0.1:${stall.address().port}`, keys: KEYS }),
+            bakeSigned(SCRIPT, { base: `http://127.0.0.1:${stall.address().port}`, keys: KEYS }),
           ),
         );
         let out = "";
@@ -329,14 +331,14 @@ describe.skipIf(process.platform !== "darwin")(
       }
     });
 
-    it("review 2: the swap itself is not interrupted by a signal (a half-replaced app is never announced as the old one)", () => {
+    it("the swap itself is not interrupted by a signal (a half-replaced app is never announced as the old one)", () => {
       const i = SCRIPT.indexOf("trap '' INT TERM HUP");
       const j = SCRIPT.indexOf("SWAPPED=yes;");
       expect(i).toBeGreaterThan(0);
       expect(j).toBeGreaterThan(i);
       const between = SCRIPT.slice(i, j);
-      expect(between).toContain('mv "$STAGE/Baoboo.app/Contents" "$APP/Contents"');
-      expect(between).toContain('mv "$APP/Contents" "$STAGE/previous"');
+      expect(between).toContain('mv "$SRC" "$AT"');
+      expect(between).toContain('mv "$AT" "$BACKUP"');
     });
 
     it("when it can't be stopped, nothing changes: the old app stays and keeps running, and it says why", () => {
@@ -352,10 +354,11 @@ describe.skipIf(process.platform !== "darwin")(
         publish(r1);
         expect(r.code, r.out).toBe(1);
         expect(r.out).toContain("it is still busy");
+        expect(r.out).toContain("Baoboo couldn't confirm that the old copy stopped.");
         expect(r.out).toContain(
-          "Baoboo couldn't confirm that the old copy stopped. Check its status before trying again, with this command:",
+          "After it stops, paste the verified install command from the Baoboo Add page again.",
         );
-        expect(r.out).toContain("Then paste the install command again.");
+        expect(r.out).not.toContain(node(home));
         expect(read(path.join(app(home), "Contents/Info.plist"))).toContain(
           "<string>1.2.3</string>",
         );
@@ -444,7 +447,7 @@ describe.skipIf(process.platform !== "darwin")(
       expect(nodeLog(home)).toBe(`1.2.3|${main(home)} uninstall --delete-keys\n`);
       expect(fs.existsSync(path.join(home, ".baoboo"))).toBe(false);
       expect(read(path.join(home, "security.log"))).toBe(
-        "delete-generic-password -s com.heybaoboo.desktop -a session-token\nfind-generic-password -s com.heybaoboo.desktop -a session-token\n",
+        "delete-generic-password -s com.heybaoboo.desktop -a session-token\nfind-generic-password -s com.heybaoboo.desktop -a session-token\nlist-keychains\ndelete-generic-password -s com.heybaoboo.desktop.owner-device -a session-token\nfind-generic-password -s com.heybaoboo.desktop.owner-device -a session-token\nlist-keychains\n",
       );
     });
 
@@ -501,7 +504,9 @@ describe.skipIf(process.platform !== "darwin")(
       install(home);
       fs.writeFileSync(path.join(home, "kc-rc"), "51");
       const r = install(home, { args: ["--uninstall"] });
-      expect(r.out).toContain("Baoboo couldn't check whether its Keychain sign-in is still here.");
+      expect(r.out).toContain(
+        "Baoboo couldn't check whether its Keychain sign-in or device key is still here.",
+      );
       expect(r.out).toContain("Open Keychain Access and check for Baoboo's session-token item.");
       expect(r.out).not.toContain("still in your Keychain");
       expect(r.out).not.toContain("Removed the app's sign-in");
@@ -603,7 +608,7 @@ describe.skipIf(process.platform !== "darwin")(
       expect(kept(home)).toBe(true);
       expect(r.out).not.toContain("Removal is incomplete");
       expect(read(path.join(home, "security.log"))).toBe(
-        "find-generic-password -s com.heybaoboo.desktop -a session-token\n",
+        "find-generic-password -s com.heybaoboo.desktop -a session-token\nfind-generic-password -s com.heybaoboo.desktop.owner-device -a session-token\nlist-keychains\n",
       );
     });
 
@@ -709,7 +714,7 @@ describe.skipIf(process.platform !== "darwin")(
 
     const NO_REPORT =
       "This copy of Baoboo couldn't report what was removed. Install the current version with the Terminal command from the Baoboo page, then run the removal command again.";
-    it("review 1: a program that exits 0 and writes no result changes nothing, plain or --delete-keys, and says so", () => {
+    it("a program that exits 0 and writes no result changes nothing, plain or --delete-keys, and says so", () => {
       for (const word of ["none", "weird"]) {
         for (const args of [["--uninstall"], ["--uninstall", "--delete-keys"]]) {
           const home = newHome();
@@ -791,7 +796,7 @@ describe.skipIf(process.platform !== "darwin")(
       expect(kept(home)).toBe(false);
     });
 
-    it("review 3 (row 232): in the shared Applications folder, a folder that appears where the new files go is noticed and nothing is deleted", () => {
+    it("in the shared Applications folder, a folder that appears where the new files go is noticed and nothing is deleted", () => {
       const home = newHome();
       const shared = path.join(home, "shared-apps");
       fs.mkdirSync(shared);
@@ -1076,7 +1081,7 @@ fi\n`,
       'if [ "$2" = migrate ]; then echo "Stopped the earlier version of Baoboo that was running."; fi',
     );
     expect(r.code, r.out).toBe(0);
-    expect(r.out).toContain(`To start it again, run:\n  '${launcher(home)}' run`);
+    expect(r.out).toContain("Your AIs paused for the update. Open Baoboo from ");
     expect(nodeLog(home)).not.toContain("service install");
   });
 

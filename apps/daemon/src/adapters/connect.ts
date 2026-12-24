@@ -2,6 +2,7 @@
 // Copyright 2026 ZHC Lab Scientific
 import fs from "node:fs";
 import path from "node:path";
+import { driveAway } from "../core/drive.js";
 import { userHome } from "../core/host-paths.js";
 import { execFile, execFileSync } from "../core/host-spawn.js";
 import {
@@ -11,9 +12,11 @@ import {
   type LocateInput,
 } from "../core/host-config.js";
 import { toToml } from "./mcp-attach.js";
+import { isEmptyObject, removeMember, setMember } from "./json-edit.js";
+import { tomlComments, tomlDefines } from "./toml-keys.js";
 import { ENTRY_ID_ENV, HOST_FILE_ENV, entryLaunchId } from "./host-locations.js";
 import type { AppPreset, ConfigTarget } from "./apps/types.js";
-import { type Update, updateFile } from "../core/replace-file.js";
+import { type Update, bomOf, linkTarget, updateFile, withoutBom } from "../core/replace-file.js";
 import { selfEntry } from "../core/buildflags.js";
 
 export const SERVER_NAME = "baoboo";
@@ -42,11 +45,12 @@ export function parseJsonc(text: string): unknown {
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
       i += 2;
     } else {
+      if (c === "}" || c === "]") out = out.replace(/,(\s*)$/, "$1");
       out += c;
       i++;
     }
   }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+  return JSON.parse(withoutBom(out));
 }
 
 export interface WriteResult {
@@ -76,8 +80,13 @@ export function listBackups(file: string): string[] {
 }
 
 export function listBackupsChecked(file: string): { names: string[]; readable: boolean } {
-  const dir = path.dirname(file);
-  const base = path.basename(file);
+  let real = file;
+  try {
+    real = linkTarget(file);
+  } catch {
+  }
+  const dir = path.dirname(real);
+  const base = path.basename(real);
   let names: string[];
   try {
     names = fs.readdirSync(dir);
@@ -160,7 +169,7 @@ function parseJsonText(
   jsonc: boolean,
 ): Record<string, unknown> {
   if (text === undefined || text.trim() === "") return {};
-  const v = jsonc ? parseJsonc(text) : JSON.parse(text);
+  const v = jsonc ? parseJsonc(text) : JSON.parse(withoutBom(text));
   if (!v || typeof v !== "object" || Array.isArray(v))
     throw new Error(
       `Baoboo couldn't read the settings file at ${file}, so nothing was changed. Keep a copy, fix the file, then run the original command again.`,
@@ -180,7 +189,7 @@ function child(
     if (!next || typeof next !== "object" || Array.isArray(next)) {
       if (!create) return undefined;
       throw new Error(
-        "The app's settings file has its list of tools in a shape Baoboo can't add to, so nothing was changed. Fix that part of the file (`baoboo connect <app> --print` shows where it is), then run this again.",
+        "The app's settings file has its list of tools in a shape Baoboo can't add to, so nothing was changed. Fix that part of the file, then run this again. To see where it is, run:\n  baoboo connect <app> --print",
       );
     }
     cur = next as Record<string, unknown>;
@@ -203,10 +212,9 @@ export function targetPath(t: ConfigTarget, home?: string, w: Where = {}): strin
 export function readTomlEntry(
   text: string,
 ): { command: string; args: string[]; env?: Record<string, string> } | undefined {
-  const a = text.indexOf(BEGIN);
-  const b = text.indexOf(END, a);
-  if (a < 0 || b < 0) return undefined;
-  const block = text.slice(a, b);
+  const at = findBlock(text);
+  if (!at) return undefined;
+  const block = text.slice(...at);
   try {
     const command = JSON.parse(/^command = (".*")$/m.exec(block)?.[1] ?? "null") as unknown;
     const args = JSON.parse(/^args = (\[.*\])$/m.exec(block)?.[1] ?? "null") as unknown;
@@ -239,13 +247,14 @@ export function readEntryAt(
     return (e as NodeJS.ErrnoException).code === "ENOENT" ? undefined : "unreadable";
   }
   if (t.format === "toml-block") {
-    if (!text.includes(BEGIN)) return undefined;
+    if (!findBlock(text))
+      return tomlComments(text).open && text.includes(BEGIN) ? "unreadable" : undefined;
     return readTomlEntry(text) ?? "unreadable";
   }
   if (!text.trim()) return undefined;
   let cur: unknown;
   try {
-    cur = t.format === "jsonc" ? parseJsonc(text) : JSON.parse(text);
+    cur = t.format === "jsonc" ? parseJsonc(text) : JSON.parse(withoutBom(text));
   } catch {
     return "unreadable";
   }
@@ -268,10 +277,7 @@ export function entryPresent(
   if (e) return true;
   if (t.format !== "toml-block") return false;
   try {
-    const header = [...t.key, name]
-      .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("\\.");
-    return new RegExp(`^\\[${header}\\]`, "m").test(fs.readFileSync(file, "utf8"));
+    return tomlDefines(fs.readFileSync(file, "utf8"), [...t.key, name]) === "entry";
   } catch {
     return false;
   }
@@ -309,15 +315,51 @@ export function entryIsThere(
   );
 }
 
+function findBlock(text: string): [number, number] | undefined {
+  const { at } = tomlComments(text);
+  const begins = at.filter((p) => text.startsWith(BEGIN, p));
+  const end = at.find((p) => p > (begins[0] ?? Infinity) && text.startsWith(END, p));
+  return end === undefined ? undefined : [begins.filter((p) => p < end).at(-1)!, end];
+}
+
+function aroundBlock(text: string): [string, string] | undefined {
+  const at = findBlock(text);
+  if (!at) return undefined;
+  return [text.slice(0, at[0]), text.slice(at[1] + END.length).replace(/^\r?\n/, "")];
+}
+
 function stripBlock(text: string): string {
-  const a = text.indexOf(BEGIN);
-  if (a < 0) return text;
-  const b = text.indexOf(END, a);
-  if (b < 0) return text;
-  return (text.slice(0, a) + text.slice(b + END.length).replace(/^\n/, "")).replace(
-    /\n{3,}/g,
-    "\n\n",
-  );
+  const around = aroundBlock(text);
+  if (!around) return text;
+  const [before, after] = around;
+  const spaced = after === "" ? before.endsWith("\n") : /\n\r?\n$/.test(before);
+  return (spaced ? before.slice(0, -1) : before) + after;
+}
+
+function isAsBefore(target: string, candidate: string): boolean {
+  return listBackups(target).some((b) => {
+    try {
+      return fs.readFileSync(b, "utf8") === candidate;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function withoutEntry(target: string, text: string, key: string[], name: string): string {
+  let out = text;
+  for (let prev = ""; prev !== out;) {
+    prev = out;
+    out = removeMember(out, [...key, name]);
+  }
+  let shorter = out;
+  for (let depth = key.length; depth > 0; depth--) {
+    if (!isEmptyObject(shorter, key.slice(0, depth))) break;
+    shorter = removeMember(shorter, key.slice(0, depth));
+    if (isAsBefore(target, shorter)) return shorter;
+  }
+  const blank = listBackups(target).find((b) => fs.readFileSync(b, "utf8").trim() === "");
+  return blank && shorter.trim() === "{}" ? fs.readFileSync(blank, "utf8") : out;
 }
 
 export function writeEntry(
@@ -331,7 +373,7 @@ export function writeEntry(
   const location = locate(t, o);
   if (location.uncertain)
     throw new Error(
-      `${location.uncertain.join(", ")} is set, and Baoboo has not checked where this app then reads its settings, so it wrote nothing; \`baoboo connect <app> --print\` shows the entry to add by hand`,
+      `${location.uncertain.join(", ")} is set, and Baoboo has not checked where this app then reads its settings, so it wrote nothing. To see the entry to add by hand, run:\n  baoboo connect <app> --print`,
     );
   const file = location.file;
   if (location.dir && relocationMustExistFor(t) && !fs.existsSync(location.dir))
@@ -342,14 +384,18 @@ export function writeEntry(
     throw new Error(
       `Baoboo can't find this app's settings folder (${path.dirname(file)}). Install the app and open it once, then run this again.`,
     );
+  let wrote: string | undefined;
   const done = (r: Omit<WriteResult, "location" | "verified" | "path">): WriteResult => ({
     path: file,
     location,
     ...r,
-    verified: entryIsThere(t, file, entry, name),
+    verified:
+      entryIsThere(t, file, entry, name) &&
+      (wrote === undefined || fs.readFileSync(file, "utf8") === wrote),
   });
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const r = updateFile<Omit<WriteResult, "location" | "verified" | "path">>(file, (current) => {
+  const target = linkTarget(file);
+  fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+  const r = updateFile<Omit<WriteResult, "location" | "verified" | "path">>(target, (current) => {
     const nowExisted = current !== undefined;
     if (t.format === "toml-block") {
       const text = current ?? "";
@@ -358,19 +404,31 @@ export function writeEntry(
         (acc, k) => ({ [k]: acc }),
         entry,
       );
-      const block = `${BEGIN}\n${toToml(nested).trimEnd()}\n${END}\n`;
-      const cleaned = stripBlock(text);
-      const header = keyFull.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\.");
-      if (new RegExp(`^\\[${header}\\]`, "m").test(cleaned))
+      const block = `${BEGIN}\n${toToml(nested).trimEnd()}\n${END}`;
+      const around = aroundBlock(text);
+      const other = tomlDefines(around ? around.join("") : text, keyFull);
+      if (other === "entry")
         throw new Error(
           `This app's settings file ${file} already has a Baoboo entry that Baoboo did not add. Remove that entry from the file, then run this again.`,
         );
-      const next = (cleaned.trimEnd() ? cleaned.trimEnd() + "\n\n" : "") + block;
+      if (other === "closed")
+        throw new Error(
+          `${file} writes its tool list in one piece, so Baoboo left it as it is. Give each tool its own [mcp_servers.name] section, then run this again.`,
+        );
+      const at = findBlock(text);
+      const next = at
+        ? text.slice(0, at[0]) + block + (text.slice(at[1] + END.length) || "\n")
+        : text + (text ? "\n" : "") + block + "\n";
       if (next === text) return { next: undefined, result: { created: false, changed: false } };
-      const b = backup(file);
+      if (tomlDefines(next, keyFull) !== "entry")
+        throw new Error(
+          `Baoboo can't add its entry to ${file} as it is now, so it left the file alone. Look for a quote or bracket that was never closed, then run this again.`,
+        );
+      wrote = next;
+      const b = backup(target);
       return {
         next,
-        result: { backup: b, created: !nowExisted, changed: true, replaced: cleaned !== text },
+        result: { backup: b, created: !nowExisted, changed: true, replaced: !!around },
       };
     }
     const obj = parseJsonText(file, current, t.format === "jsonc");
@@ -379,9 +437,11 @@ export function writeEntry(
       return { next: undefined, result: { created: false, changed: false } };
     const replaced = map[name] !== undefined;
     map[name] = entry;
-    const b = backup(file);
+    const b = backup(target);
     return {
-      next: JSON.stringify(obj, null, 2) + "\n",
+      next: current?.trim()
+        ? setMember(current, [...t.key, name], entry)
+        : bomOf(current ?? "") + JSON.stringify(obj, null, 2) + "\n",
       result: { backup: b, created: !nowExisted, changed: true, replaced },
     };
   });
@@ -394,35 +454,42 @@ export function removeEntry(t: ConfigTarget, o: Where & { name?: string } = {}):
   const name = o.name ?? SERVER_NAME;
   const location = locate(t, o);
   const file = location.file;
+  let wrote: string | undefined;
   const done = (r: Omit<WriteResult, "location" | "verified" | "path">): WriteResult => ({
     path: file,
     location,
     ...r,
-    verified: readEntryAt(t, file, name) === undefined,
+    verified:
+      readEntryAt(t, file, name) === undefined &&
+      (wrote === undefined || fs.readFileSync(file, "utf8") === wrote),
   });
-  if (!fs.existsSync(file)) return done({ created: false, changed: false });
+  if (!fs.existsSync(file)) {
+    if (driveAway(file)) throw new Error("the drive it is on is not connected");
+    return done({ created: false, changed: false });
+  }
   const unchanged: Update<Omit<WriteResult, "location" | "verified" | "path">> = {
     next: undefined,
     result: { created: false, changed: false },
   };
-  const r = updateFile<Omit<WriteResult, "location" | "verified" | "path">>(file, (current) => {
+  const target = linkTarget(file);
+  const r = updateFile<Omit<WriteResult, "location" | "verified" | "path">>(target, (current) => {
     if (current === undefined) return unchanged;
     if (t.format === "toml-block") {
       const next = stripBlock(current);
       if (next === current) return unchanged;
-      const b = backup(file);
+      wrote = next;
+      const b = backup(target);
       return {
-        next: next.trimEnd() ? next.trimEnd() + "\n" : "",
+        next,
         result: { backup: b, created: false, changed: true },
       };
     }
     const obj = parseJsonText(file, current, t.format === "jsonc");
     const map = child(obj, t.key, false);
     if (!map || !(name in map)) return unchanged;
-    const b = backup(file);
-    delete map[name];
+    const b = backup(target);
     return {
-      next: JSON.stringify(obj, null, 2) + "\n",
+      next: withoutEntry(target, current, t.key, name),
       result: { backup: b, created: false, changed: true },
     };
   });
@@ -654,7 +721,7 @@ export function plan(
   const remoteEntry = (): Record<string, unknown> => {
     if (!o.url || !o.token)
       throw new Error(
-        "Remote app connections are unavailable in this release. Run `baoboo connect --list` for local options.",
+        "Remote app connections are unavailable in this release. For the local choices, run:\n  baoboo connect --list",
       );
     return (
       t?.remote?.({ url: o.url, token: o.token }) ?? {

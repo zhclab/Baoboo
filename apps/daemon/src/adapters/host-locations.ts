@@ -44,6 +44,7 @@ export interface WrittenRecord {
   dir?: string;
   via: HostLocation["via"];
   at: string;
+  real?: string[];
 }
 export interface SeenRecord {
   key: HostConfigKey;
@@ -58,6 +59,7 @@ interface State {
 }
 
 const fileOf = (baobooHome: string): string => path.join(baobooHome, FILE);
+export const hostLocationsFile = fileOf;
 
 function valid(x: unknown): x is { key: HostConfigKey; file: string } {
   const r = x as { key?: unknown; file?: unknown } | null;
@@ -87,6 +89,8 @@ const sameFile = (a: { key: string; file: string }, b: { key: string; file: stri
 
 export function recordWritten(baobooHome: string, loc: HostLocation, now = new Date()): void {
   const s = readHostLocations(baobooHome);
+  const real = new Set(s.written.filter((w) => sameFile(w, loc)).flatMap((w) => w.real ?? []));
+  if (canonicalPath(loc.file) !== path.resolve(loc.file)) real.add(canonicalPath(loc.file));
   s.written = s.written.filter((w) => !sameFile(w, loc));
   s.written.push({
     key: loc.key,
@@ -94,8 +98,16 @@ export function recordWritten(baobooHome: string, loc: HostLocation, now = new D
     ...(loc.dir ? { dir: loc.dir } : {}),
     via: loc.via,
     at: now.toISOString(),
+    ...(real.size ? { real: [...real] } : {}),
   });
   save(baobooHome, s);
+}
+
+export function leftBehind(baobooHome: string, loc: HostLocation): string[] {
+  return readHostLocations(baobooHome)
+    .written.filter((w) => sameFile(w, loc))
+    .flatMap((w) => w.real ?? [])
+    .filter((f) => path.isAbsolute(f) && canonicalPath(f) !== canonicalPath(loc.file));
 }
 
 export function recordRemoved(baobooHome: string, loc: HostLocation): void {

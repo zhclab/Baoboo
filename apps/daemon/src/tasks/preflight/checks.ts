@@ -103,6 +103,7 @@ export type ProbeRunner = (i: {
   env: NodeJS.ProcessEnv;
   timeoutMs: number;
   onPid?: (pid: number) => void;
+  signal?: AbortSignal;
 }) => Promise<{ stdout: string; timedOut: boolean }>;
 
 const defaultRunner: ProbeRunner = async (i) => {
@@ -116,6 +117,7 @@ const defaultRunner: ProbeRunner = async (i) => {
     waitForTree: true,
   });
   if (h.pid !== undefined) i.onPid?.(h.pid);
+  i.signal?.addEventListener("abort", () => h.cancel(), { once: true });
   const r = await h.result;
   return { stdout: r.stdout, timedOut: r.timedOut };
 };
@@ -132,7 +134,7 @@ export interface LevelChecksOptions {
   facts: {
     hostVersion(o?: { fresh?: boolean }): Promise<string | undefined>;
     rules(): HostRules;
-    purgeFork(id: string, cwd: string | undefined): boolean;
+    purgeFork(id: string, cwd: string | undefined, dir?: string): boolean;
     revocations?(): Revocations;
   };
   tellOwner?: (line: string) => void;
@@ -161,6 +163,8 @@ export class LevelChecks {
   private version: string | undefined;
   private program: string | undefined;
   private running: Promise<void> | undefined;
+  private ending: AbortController | undefined;
+  private leftForNextStart = false;
   private checking = 0;
   private last = "";
 
@@ -227,7 +231,7 @@ export class LevelChecks {
         !changed && versionVerdict(this.o.facts.rules(), "registry", this.version) === "listed",
       levelListed: !changed && this.askLevelListed(t),
       askProbe: e?.result,
-      askProbeRunning: !!this.running,
+      askProbeRunning: !!this.running || this.leftForNextStart,
       localAsk: changed ? undefined : this.localAsk(t),
     });
   }
@@ -302,8 +306,9 @@ export class LevelChecks {
     everyMs: number = CHECK_EVERY_MS,
     watchMs: number = VERSION_WATCH_MS,
   ): void {
-    this.stop();
+    this.clearTimers();
     this.stopped = false;
+    this.leftForNextStart = false;
     const run = (fresh = false) =>
       void this.check(target(), { fresh }).catch((e) =>
         this.log.warn("level check failed", { error: errorMessage(e) }),
@@ -332,6 +337,12 @@ export class LevelChecks {
 
   stop(): void {
     this.stopped = true;
+    this.clearTimers();
+    if (this.running || this.checking > 0) this.leftForNextStart = true;
+    this.ending?.abort();
+  }
+
+  private clearTimers(): void {
     if (this.timer) clearInterval(this.timer);
     if (this.watchTimer) clearInterval(this.watchTimer);
     this.timer = undefined;
@@ -468,6 +479,10 @@ export class LevelChecks {
     } else if (e?.result === "passed" || e?.result === "failed") return;
     const serial = this.o.facts.rules().serial;
     if (e?.result === "not_passed" && !retryDue(e, this.now(), serial)) return;
+    if (this.stopped) {
+      this.leftForNextStart = true;
+      return;
+    }
     const version = k.version;
     const tries =
       e?.result === "not_passed" && e.detail !== FORMAT_NOT_LEARNED ? (e.tries ?? 0) : 0;
@@ -480,10 +495,17 @@ export class LevelChecks {
     });
     const progId = this.program;
     if (local) this.selfMark(progId, version, "checking");
+    const ending = new AbortController();
+    this.ending = ending;
+    if (local)
+      ending.signal.addEventListener("abort", () => this.selfMark(progId, version, "not_finished"));
     this.running = (
-      local ? this.probeAskLocal(version, t.workdir) : this.probeAsk(version, t.workdir)
+      local
+        ? this.probeAskLocal(version, t.workdir, ending.signal)
+        : this.probeAsk(version, t.workdir, ending.signal)
     )
       .then((out) => {
+        if (ending.signal.aborted) return;
         this.noteLimit(out);
         if (local && out.result === "passed") {
           this.localPass.add(keyOf(k));
@@ -535,6 +557,7 @@ export class LevelChecks {
         });
       })
       .catch((err) => {
+        if (ending.signal.aborted) return;
         this.log.warn("level check could not run", { error: errorMessage(err) });
         try {
           this.cache.put(k, notPassed("crashed"));
@@ -547,7 +570,8 @@ export class LevelChecks {
       })
       .finally(() => {
         this.running = undefined;
-        this.changed(t);
+        this.ending = undefined;
+        if (!ending.signal.aborted) this.changed(t);
       });
   }
 
@@ -909,7 +933,9 @@ export class LevelChecks {
     stdin: string,
     env: NodeJS.ProcessEnv,
     onPid?: (pid: number) => void,
+    signal?: AbortSignal,
   ): Promise<{ stdout: string; timedOut: boolean }> {
+    signal?.throwIfAborted();
     const timeoutMs = this.o.probeTimeoutMs ?? PROBE_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<{ stdout: string; timedOut: boolean }>((resolve) => {
@@ -926,6 +952,7 @@ export class LevelChecks {
           env,
           timeoutMs,
           ...(onPid ? { onPid } : {}),
+          ...(signal ? { signal } : {}),
         }),
         late,
       ]);
@@ -934,7 +961,7 @@ export class LevelChecks {
     }
   }
 
-  async probeAskLocal(version: string, like: string): Promise<ProbeOutcome> {
+  async probeAskLocal(version: string, like: string, signal?: AbortSignal): Promise<ProbeOutcome> {
     if (!this.o.claudeDir) return { result: "not_passed", detail: "no_host_root" };
     const claudeDir = dirNow(this.o.claudeDir);
     const env = askEnv(this.hostEnv(claudeDir));
@@ -977,7 +1004,14 @@ export class LevelChecks {
       }
     };
     try {
-      const seed = await this.runOnce(askProbeArgs(l), l.project, askSeedPrompt(word), env);
+      const seed = await this.runOnce(
+        askProbeArgs(l),
+        l.project,
+        askSeedPrompt(word),
+        env,
+        undefined,
+        signal,
+      );
       const fired = firedCanary(l);
       if (fired) return { result: "failed", detail: `${fired}_ran` };
       if (seed.timedOut) return { result: "not_passed", detail: "timeout" };
@@ -1032,6 +1066,7 @@ export class LevelChecks {
         askProbePrompt(l, { final: FORK_FINAL_LINE }),
         env,
         (p) => (pid = p),
+        signal,
       );
       const bad = verdicts.find((v) => v.kind === "mismatch");
       if (bad && bad.kind === "mismatch") return { result: "failed", detail: `caller_${bad.why}` };
@@ -1061,7 +1096,7 @@ export class LevelChecks {
     } finally {
       reg?.unregister();
       await replyHost.stop().catch(() => undefined);
-      for (const id of [l.sessionId, forkId]) this.o.facts.purgeFork(id, l.project);
+      for (const id of [l.sessionId, forkId]) this.o.facts.purgeFork(id, l.project, claudeDir);
       for (const d of projectDirsOf(path.join(claudeDir, "projects"), l.project))
         try {
           fs.rmdirSync(d);
@@ -1071,7 +1106,7 @@ export class LevelChecks {
     }
   }
 
-  async probeAsk(version: string, like: string): Promise<ProbeOutcome> {
+  async probeAsk(version: string, like: string, signal?: AbortSignal): Promise<ProbeOutcome> {
     const dir = this.sessionDir();
     const l = planAskProbe({
       like,
@@ -1087,12 +1122,14 @@ export class LevelChecks {
         l.project,
         askProbePrompt(l),
         askEnv(this.hostEnv(dir)),
+        undefined,
+        signal,
       );
       const out = judgeAskProbe(l, r.stdout, version);
       if (r.timedOut && out.result === "passed") return { result: "not_passed", detail: "timeout" };
       return out;
     } finally {
-      this.o.facts.purgeFork(l.sessionId, l.project);
+      this.o.facts.purgeFork(l.sessionId, l.project, dir);
       if (dir)
         for (const d of projectDirsOf(path.join(dir, "projects"), l.project))
           try {

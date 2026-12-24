@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import { type ChildProcess } from "node:child_process";
 import { spawnLeashed } from "./leash.js";
 import fs from "node:fs";
@@ -87,6 +88,7 @@ async function start(
   const lines: string[] = [];
   const r = await startSupervisor({
     home: w.home,
+    env: fixtureApiEnv(w.home),
     version: "9.9.9",
     startedBy: "run",
     out: (l) => lines.push(l),
@@ -400,6 +402,7 @@ describe("drain", () => {
     expect(readStateFile(w.home, a.device_id)).toMatchObject({ actual: "stopped" });
     const again = await startSupervisor({
       home: w.home,
+      env: fixtureApiEnv(w.home),
       version: "9.9.9",
       startedBy: "run",
       socket: false,
@@ -504,7 +507,7 @@ describe("one owner per data folder", () => {
     fs.writeFileSync(
       script,
       `import { startSupervisor } from ${JSON.stringify(path.join(daemonRoot, "src/core/supervisor.ts"))};
-const r = await startSupervisor({ home: ${JSON.stringify(w.home)}, version: "1", startedBy: "run", socket: false, spawnEngine: () => { throw new Error("none"); }, out: () => {} });
+const r = await startSupervisor({ home: ${JSON.stringify(w.home)}, env: { ...process.env, BAOBOO_SERVER: ${JSON.stringify(fixtureApiEnv(w.home).BAOBOO_SERVER)} }, version: "1", startedBy: "run", socket: false, spawnEngine: () => { throw new Error("none"); }, out: () => {} });
 process.stdout.write(r.ok ? "held\\n" : "refused\\n");
 setInterval(() => {}, 1000);
 `,
@@ -519,6 +522,7 @@ setInterval(() => {}, 1000);
     await until(() => said.includes("held"), 15_000, "first holds");
     const second = await startSupervisor({
       home: w.home,
+      env: fixtureApiEnv(w.home),
       version: "1",
       startedBy: "run",
       socket: false,
@@ -532,6 +536,7 @@ setInterval(() => {}, 1000);
     await new Promise((r) => first.once("exit", r));
     const third = await startSupervisor({
       home: w.home,
+      env: fixtureApiEnv(w.home),
       version: "1",
       startedBy: "run",
       socket: false,

@@ -74,7 +74,7 @@ describe("an edited line below a present reader's floor", () => {
   it("is shown again in a DM", () => expect(run("dm", undefined)).toEqual(["SECRET-EDIT"]));
 });
 
-describe("every caller hands the claim's floor on (review C)", () => {
+describe("every caller hands the claim's floor on", () => {
   it("each contextWithEdits call in the dispatcher passes claim.context_floor_seq", () => {
     const src = readFileSync(new URL("../src/session-bind/dispatcher.ts", import.meta.url), "utf8");
     const calls: string[] = [];

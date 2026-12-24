@@ -46,7 +46,14 @@ import {
   readBackground,
   type Background,
 } from "./status-background.js";
-import { checkLoginService, programStatus, realServiceDeps, type ServiceDeps } from "./service.js";
+import {
+  checkLoginService,
+  installedServicePath,
+  programStatus,
+  realServiceDeps,
+  type ServiceDeps,
+} from "./service.js";
+import { backgroundGaps } from "./claude-bin.js";
 
 export function runningBy(
   bg: Background,
@@ -141,6 +148,8 @@ export async function statusCommand(o: {
     const c = await checkLoginService({ home: o.home, deps: sd, env: o.env });
     const p = programStatus(c, runningBy(bg, locks), sd.platform);
     out(`Background program: ${p.line}${p.fix ? ` To fix: ${p.fix}` : ""}`);
+    const env = o.env ?? process.env;
+    for (const g of backgroundGaps(cfg.agents, env, installedServicePath(sd, env))) out(g.why);
   }
   try {
     const line = hostRulesStatusSentence(new HostRulesStore(o.home).status(new Date()));

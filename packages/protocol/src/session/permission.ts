@@ -24,6 +24,14 @@ const PERMISSION_MODE_UNKNOWN =
 
 const CODEX_MODES = new Set(["read-only", "workspace-write", "danger-full-access"]);
 
+export function knownPermissionMode(
+  host: string | null | undefined,
+  mode: string | null | undefined,
+): boolean {
+  if (!host || !mode || !Object.hasOwn(KNOWN, mode)) return false;
+  return CODEX_MODES.has(mode) === (host === "codex");
+}
+
 export function describePermissionMode(
   mode: string | null | undefined,
   host?: string | null | undefined,

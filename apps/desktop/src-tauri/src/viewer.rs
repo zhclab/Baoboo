@@ -20,8 +20,19 @@ impl Viewer {
         }
     }
 
+    pub fn is(&self, account: &str) -> Option<bool> {
+        match self {
+            Viewer::SignedIn(id) => Some(id.eq_ignore_ascii_case(account)),
+            Viewer::Left(_) => Some(false),
+            Viewer::Unknown => None,
+        }
+    }
+
     pub fn args(&self, for_signed_in_only: bool) -> Value {
-        json!({ "owner": self.owner(for_signed_in_only) })
+        match self.owner(for_signed_in_only) {
+            Some(id) if matches!(self, Viewer::Left(_)) => json!({ "owner": id, "left": true }),
+            id => json!({ "owner": id }),
+        }
     }
 }
 
@@ -87,6 +98,14 @@ mod tests {
     }
 
     #[test]
+    fn only_the_signed_in_account_is_the_one_signed_in() {
+        assert_eq!(Viewer::SignedIn("a".into()).is("A"), Some(true));
+        assert_eq!(Viewer::SignedIn("b".into()).is("a"), Some(false));
+        assert_eq!(Viewer::Left(Some("a".into())).is("a"), Some(false));
+        assert_eq!(Viewer::Unknown.is("a"), None);
+    }
+
+    #[test]
     fn the_account_that_left_is_kept_for_the_stop_button_only() {
         let c = ViewerCache::default();
         let (g, _) = c.get();
@@ -96,6 +115,8 @@ mod tests {
         assert_eq!(v, Viewer::Left(Some("a".into())));
         assert_eq!(v.owner(false), Some("a"));
         assert_eq!(v.owner(true), None);
+        assert_eq!(v.args(false), json!({ "owner": "a", "left": true }));
+        assert_eq!(v.args(true), json!({ "owner": null }));
     }
 
     #[test]

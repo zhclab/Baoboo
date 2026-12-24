@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
-import { accountHome, accountUserName, hostContext, userHome } from "../core/host-paths.js";
+import {
+  HOME_PATH_MARKER,
+  accountHome,
+  accountUserName,
+  hostContext,
+  userHome,
+} from "../core/host-paths.js";
 
-const TILDE = "\u007e";
 const HOME_WORDS = "[owner's home]";
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const escapedPath = (path: string): string =>
@@ -52,7 +57,7 @@ function urlEnd(text: string, start: number, end: number): number {
   const afterCloser =
     opener === "'"
       ? /(?:$|\s|[,;][\s"'\x60]|[.?!](?:$|\s))/y
-      : /(?:$|[\s"'\x60<>()\[\]{}]|[,;:.!?]+(?:$|[\s"'\x60<>()\[\]{}]))/y;
+      : /(?:$|[\s"'\x60<>()[\]{}]|[,;:.!?]+(?:$|[\s"'\x60<>()[\]{}]))/y;
   let nested = 0;
   for (let at = start; at < end; at++) {
     if (markdown && (text[at] === opener || text[at] === closer) && escapedAt(text, at)) continue;
@@ -100,7 +105,7 @@ export function hidePrivatePaths(text: string): string {
     variants.add(fwd);
     variants.add(h.replace(/\//g, "\\"));
     const m = /^(?:\/Users|\/home)\/([^/]+)$/.exec(fwd);
-    if (m) variants.add(TILDE + m[1]!);
+    if (m) variants.add(HOME_PATH_MARKER + m[1]!);
   }
   const home = Array.from(variants, escapedPath).join("|");
   const inText = home ? new RegExp(START + `(?:${home})` + END, flags) : null;

@@ -38,7 +38,13 @@ fs.writeSync = ((fd: number, buf: unknown, ...rest: unknown[]) => {
     const b = buf as Uint8Array;
     const off = (rest[0] as number | undefined) ?? 0;
     const len = (rest[1] as number | undefined) ?? b.length - off;
-    (realWrite as (...x: unknown[]) => number)(fd, b, off, Math.max(1, Math.floor(len / 2)), rest[2]);
+    (realWrite as (...x: unknown[]) => number)(
+      fd,
+      b,
+      off,
+      Math.max(1, Math.floor(len / 2)),
+      rest[2],
+    );
     die("partial");
   }
   return (realWrite as (...x: unknown[]) => number)(fd, buf, ...rest);

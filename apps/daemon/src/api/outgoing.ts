@@ -6,6 +6,7 @@ import {
   LIMITS,
   MIGRATION_DEVICE_ROUTES,
   NoticeScopeSchema,
+  OnecmdTicketSchema,
   RunInstanceSchema,
   SESSION_LIMITS,
   stripComputerMarks,
@@ -31,6 +32,7 @@ export interface OutgoingRoute {
 }
 
 const SCOPE_TOKEN = NoticeScopeSchema;
+const ONECMD_TICKET = { ticket: OnecmdTicketSchema };
 
 const SIGNED_ROSTER = ["roster", "signature", "signer_public_key"] as const;
 
@@ -82,6 +84,36 @@ export const OUTGOING_ROUTES: readonly OutgoingRoute[] = [
   { method: "POST", path: "/v1/agents/pair/poll", keep: ["poll_secret"] },
   { method: "POST", path: "/v1/agents/pair/whose", keep: ["pairing_token"] },
   { method: "POST", path: "/v1/agents/pair/undo", keep: ["poll_secret"] },
+  {
+    method: "POST",
+    path: "/v1/agents/onecmd/computer/reserve",
+    tokens: ONECMD_TICKET,
+    keep: ["publicKey", "signature"],
+  },
+  {
+    method: "POST",
+    path: "/v1/agents/onecmd/computer/stage",
+    tokens: ONECMD_TICKET,
+    keep: ["reservation", "proposal", "signature"],
+  },
+  {
+    method: "POST",
+    path: "/v1/agents/onecmd/computer/result",
+    tokens: ONECMD_TICKET,
+    keep: ["target", "signature"],
+  },
+  {
+    method: "POST",
+    path: "/v1/agents/onecmd/computer/adopted",
+    tokens: ONECMD_TICKET,
+    keep: ["target", "signature"],
+  },
+  {
+    method: "POST",
+    path: "/v1/agents/onecmd/computer/stop",
+    tokens: ONECMD_TICKET,
+    keep: ["publicKey", "signature"],
+  },
   { method: "POST", path: "/v1/agents/token/challenge" },
   { method: "POST", path: "/v1/agents/token", keep: ["signature"] },
   { method: "PUT", path: "/v1/agents/{id}/roster", keep: SIGNED_ROSTER },

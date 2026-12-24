@@ -8,3 +8,6 @@ made available. See LICENSE and LICENSING.md.
 "Baoboo" and the Baoboo logo are trademarks of ZHC Lab Scientific. The licence does not grant any right to use them. See TRADEMARKS.md.
 
 Third-party packages keep their own licences. The exact packages are listed in pnpm-lock.yaml.
+
+packages/protocol/src/unicode/confusables-latin.ts is derived from Unicode confusables.txt 18.0.0, Copyright Unicode, Inc., under
+the Unicode License, version 3 (UNICODE-LICENSE.txt in that folder), not the FSL.

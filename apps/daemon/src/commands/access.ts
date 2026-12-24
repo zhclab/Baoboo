@@ -287,8 +287,8 @@ export const LEVEL_COMING_SOON = (
   conversationId?: string | null,
 ): string =>
   conversationId
-    ? `not active: ${LEVEL_LABEL[level]} isn't available on this AI. If Ask isn't available either, run \`baoboo doctor\` on this computer. If it is, the command below lowers just this chat's permission to Ask.\n  baoboo access lower ${baobooId} --chat ${conversationId} --level ask --agent ${aiBaobooId}`
-    : `not active: ${LEVEL_LABEL[level]} isn't available on this AI. If Ask isn't available either, run \`baoboo doctor\` on this computer. If it is, the command below lowers this person to Ask in every chat.\n  baoboo access lower ${baobooId} --level ask --agent ${aiBaobooId}`;
+    ? `not active: ${LEVEL_LABEL[level]} isn't available on this AI. If Ask isn't available either, run this on this computer:\n  baoboo doctor\nIf Ask is available, this lowers just this chat's permission to Ask:\n  baoboo access lower ${baobooId} --chat ${conversationId} --level ask --agent ${aiBaobooId}`
+    : `not active: ${LEVEL_LABEL[level]} isn't available on this AI. If Ask isn't available either, run this on this computer:\n  baoboo doctor\nIf Ask is available, this lowers this person to Ask in every chat:\n  baoboo access lower ${baobooId} --level ask --agent ${aiBaobooId}`;
 
 export function approvalChannelFor(o: AccessOptions): {
   channel?: ApprovalChannel;

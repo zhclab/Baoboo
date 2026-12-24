@@ -234,7 +234,10 @@ export function rollBack(
           if (cur !== undefined) auto = JSON.parse(cur) as Record<string, unknown>;
         } catch {
         }
-        return { next: JSON.stringify({ ...auto, failed: { version: p.to, at: now } }), result: true };
+        return {
+          next: JSON.stringify({ ...auto, failed: { version: p.to, at: now } }),
+          result: true,
+        };
       },
       { newMode: 0o600 },
     );

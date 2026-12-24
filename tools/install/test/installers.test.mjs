@@ -19,6 +19,14 @@ const run = (script, env = {}) =>
   });
 const LINE = 'export PATH="$HOME/.local/bin:$PATH" # added by the Baoboo installer';
 
+function macStatDir() {
+  if (process.platform === "darwin") return undefined;
+  const bin = scratch();
+  const stat = '#!/bin/sh\n[ "$1 $2" = "-f %Lp" ] || exit 1\nexec /usr/bin/stat -c %a "$3"\n';
+  fs.writeFileSync(path.join(bin, "stat"), stat, { mode: 0o755 });
+  return bin;
+}
+
 function dropLineFn() {
   const i = MAC.indexOf("drop_line() {");
   const j = MAC.indexOf("add_line()");
@@ -35,7 +43,7 @@ describe("shell profile line cleanup", () => {
     const f = path.join(d, ".zshrc");
     fs.writeFileSync(f, `alias a=b\n${LINE}\nexport X=1`, { mode: 0o640 });
     fs.chmodSync(f, 0o640);
-    expect(run(dropScript(f)).status).toBe(0);
+    expect(run(dropScript(f, macStatDir())).status).toBe(0);
     expect(fs.readFileSync(f, "utf8")).toBe("alias a=b\nexport X=1\n");
     expect(fs.statSync(f).mode & 0o777).toBe(0o640);
     expect(fs.readdirSync(d)).toEqual([".zshrc"]);
@@ -178,9 +186,53 @@ describe("installer command ownership", () => {
     expect(r.status).toBe(0);
     expect(fs.readlinkSync(path.join(bin, "baoboo"))).toBe("/usr/bin/true");
   });
-  it("the Mac installer writes its second place only when it is empty or its own, and shows the command otherwise", () => {
-    expect(MAC).toMatch(/is not Baoboo's either\. To run Baoboo, use: \$BCMD/);
-    expect(MAC).toMatch(/&& \[ "\$WROTE" = yes \] && chmod 755/);
+  it("keeps foreign launchers in both places and does not print an unverified raw command", () => {
+    const d = scratch();
+    const bin = path.join(d, "normal");
+    const spare = path.join(d, "spare");
+    const appNode = path.join(d, "fixture-node");
+    const appMain = path.join(d, "fixture-main");
+    fs.mkdirSync(bin);
+    fs.mkdirSync(spare);
+    fs.writeFileSync(appNode, "", { mode: 0o755 });
+    fs.writeFileSync(appMain, "");
+    const main = path.join(bin, "baoboo");
+    const fallback = path.join(spare, "baoboo");
+    fs.writeFileSync(main, "normal-owner", { mode: 0o755 });
+    fs.writeFileSync(fallback, "spare-owner", { mode: 0o755 });
+    const mark = MAC.split("\n").find((line) => line.startsWith("MARK="));
+    const marked = MAC.split("\n").find((line) => line.startsWith("marked() {"));
+    const start = MAC.indexOf("LAUNCHER_ADDED=no; BCMD=");
+    const stop = MAC.indexOf('[ "$READY:$LAUNCHER_ADDED"', start);
+    expect(start).toBeGreaterThan(0);
+    expect(stop).toBeGreaterThan(start);
+    const r = run(
+      [
+        "set -eu",
+        'say() { printf "%s\\n" "$@"; }; tell() { say "$@"; }',
+        "developer_requirement() { printf '%s\\n' inert-fixture; }; quoted() { printf '%s' \"$1\"; }",
+        'NO_CLI=no; BIN_DIR="$TEST_BIN"; SPARE_DIR="$TEST_SPARE"; LAUNCHER="$BIN_DIR/baoboo"; APP_DIR="$TEST_HOME"; APP=Fixture.app',
+        'APP_NODE="$TEST_NODE"; APP_MAIN="$TEST_MAIN"',
+        mark,
+        marked,
+        MAC.slice(start, stop),
+        'test "$LAUNCHER_ADDED" = no && test -z "$BCMD"',
+      ].join("\n"),
+      {
+        TEST_BIN: bin,
+        TEST_SPARE: spare,
+        TEST_HOME: d,
+        TEST_NODE: appNode,
+        TEST_MAIN: appMain,
+      },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/is not Baoboo's either/);
+    expect(r.stdout).not.toContain(appNode);
+    expect(fs.readdirSync(bin)).toEqual(["baoboo"]);
+    expect(fs.readdirSync(spare)).toEqual(["baoboo"]);
+    expect(fs.readFileSync(main, "utf8")).toBe("normal-owner");
+    expect(fs.readFileSync(fallback, "utf8")).toBe("spare-owner");
   });
   it("the Mac installer calls a launcher its own only when line 2 is exactly the marker (a file that mentions it is not)", () => {
     const line = MAC.split("\n").find((l) => l.startsWith("marked() {"));

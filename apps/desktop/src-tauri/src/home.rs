@@ -10,6 +10,40 @@ pub const LAUNCH_AGENT_NAME: &str = "Baoboo";
 #[cfg_attr(not(test), allow(dead_code))]
 pub const BUNDLE_ID: &str = "com.heybaoboo.desktop";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LauncherLocation {
+    HomeBin,
+    SpareBin,
+}
+
+impl LauncherLocation {
+    const ALL: [Self; 2] = [Self::HomeBin, Self::SpareBin];
+
+    fn relative(self) -> &'static str {
+        match self {
+            Self::HomeBin => ".local/bin/baoboo",
+            Self::SpareBin => ".baoboo/bin/baoboo",
+        }
+    }
+
+    pub fn under(self, home: &Path) -> PathBuf {
+        home.join(self.relative())
+    }
+
+    pub fn candidates(home: &Path) -> Vec<PathBuf> {
+        Self::ALL.into_iter().map(|location| location.under(home)).collect()
+    }
+
+    #[cfg(unix)]
+    pub fn from_suffix(file: &Path) -> Option<Self> {
+        Self::ALL.into_iter().find(|location| file.ends_with(location.relative()))
+    }
+
+    pub fn display(self) -> String {
+        format!("~/{}", self.relative())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct HostContext {
     home: String,
@@ -203,12 +237,18 @@ impl HostContext {
 
     pub fn install_base(&self) -> Option<String> {
         let bundle = self.exe_dir.as_ref()?.parent()?.parent()?;
-        let name = bundle.file_name()?.to_str()?.strip_suffix(".app")?;
-        let record = Path::new(&self.home)
-            .join("Library/Application Support/com.heybaoboo.install")
-            .join(format!("{name}.installed"));
-        let text = std::fs::read_to_string(record).ok()?;
+        let text = std::fs::read_to_string(self.install_record()?).ok()?;
         crate::update::record_base(&text, bundle.to_str()?)
+    }
+
+    pub fn install_record(&self) -> Option<PathBuf> {
+        let bundle = self.exe_dir.as_ref()?.parent()?.parent()?;
+        let name = bundle.file_name()?.to_str()?.strip_suffix(".app")?;
+        Some(
+            Path::new(&self.home)
+                .join("Library/Application Support/com.heybaoboo.install")
+                .join(format!("{name}.installed")),
+        )
     }
 
     pub fn has_install_record(&self) -> bool {
@@ -265,6 +305,53 @@ pub fn user_id() -> u32 {
     unsafe { libc::getuid() }
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn rename_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    rename_exclusive_with(from, to, libc::RENAME_EXCL)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn rename_retired_app(from: &Path, to: &Path) -> std::io::Result<()> {
+    const RENAME_NOFOLLOW_ANY: libc::c_uint = 0x0000_0010;
+    rename_exclusive_with(from, to, libc::RENAME_EXCL | RENAME_NOFOLLOW_ANY)
+}
+
+#[cfg(target_os = "macos")]
+fn rename_exclusive_with(from: &Path, to: &Path, flags: libc::c_uint) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let from = CString::new(from.as_os_str().as_bytes()).map_err(std::io::Error::other)?;
+    let to = CString::new(to.as_os_str().as_bytes()).map_err(std::io::Error::other)?;
+    let result = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), flags) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn rename_exclusive(_from: &Path, _to: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn rename_retired_app(_from: &Path, _to: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+pub(crate) fn open_staging_directory(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW);
+    }
+    options.open(path)
+}
+
 pub fn is_disk_full(error: &std::io::Error) -> bool {
     #[cfg(unix)]
     return matches!(error.raw_os_error(), Some(libc::ENOSPC | libc::EDQUOT));
@@ -302,6 +389,78 @@ pub fn apply_sidecar_env(
 
 pub fn command(program: &Path) -> Command {
     Command::new(program)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProbeFailure {
+    ChildDeadline,
+    Unverified,
+}
+
+#[cfg(target_os = "macos")]
+fn wait_child_before(
+    child: &mut std::process::Child,
+    deadline: std::time::Instant,
+) -> Result<std::process::ExitStatus, ProbeFailure> {
+    use std::time::{Duration, Instant};
+    let failure = loop {
+        let polled_at = Instant::now();
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return (Instant::now() < deadline).then_some(status).ok_or(ProbeFailure::Unverified);
+            }
+            Ok(None) if polled_at >= deadline => break ProbeFailure::ChildDeadline,
+            Ok(None) => {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                std::thread::sleep(remaining.min(Duration::from_millis(25)));
+            }
+            Err(_) => break ProbeFailure::Unverified,
+        }
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(failure)
+}
+
+#[cfg(target_os = "macos")]
+pub fn command_before(
+    cmd: &mut Command,
+    deadline: std::time::Instant,
+) -> Result<std::process::ExitStatus, ProbeFailure> {
+    if std::time::Instant::now() >= deadline {
+        return Err(ProbeFailure::Unverified);
+    }
+    let mut child = cmd.spawn().map_err(|_| ProbeFailure::Unverified)?;
+    wait_child_before(&mut child, deadline)
+}
+
+#[cfg(target_os = "macos")]
+pub fn command_stderr_before(
+    cmd: &mut Command,
+    deadline: std::time::Instant,
+) -> Result<Vec<u8>, ProbeFailure> {
+    use std::io::{Read, Seek};
+    use std::process::Stdio;
+    const MAX_DIAGNOSTIC_BYTES: u64 = 64 * 1024;
+    let mut capture = tempfile::tempfile().map_err(|_| ProbeFailure::Unverified)?;
+    let status = command_before(
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(capture.try_clone().map_err(|_| ProbeFailure::Unverified)?)),
+        deadline,
+    )?;
+    if !status.success() {
+        return Err(ProbeFailure::Unverified);
+    }
+    capture.rewind().map_err(|_| ProbeFailure::Unverified)?;
+    let mut bytes = Vec::new();
+    capture
+        .take(MAX_DIAGNOSTIC_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| ProbeFailure::Unverified)?;
+    (bytes.len() as u64 <= MAX_DIAGNOSTIC_BYTES)
+        .then_some(bytes)
+        .ok_or(ProbeFailure::Unverified)
 }
 
 pub fn with_system_plugins<R: tauri::Runtime>(b: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -403,6 +562,17 @@ pub mod guard {
             "a test tried to write the real home: {}",
             r.display()
         );
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn owned_temp_dir(prefix: &str) -> tempfile::TempDir {
+        assert_decoy_home();
+        let parent = std::env::temp_dir();
+        check_write(&parent);
+        tempfile::Builder::new()
+            .prefix(prefix)
+            .tempdir_in(parent)
+            .unwrap()
     }
 
     pub fn temp_dir(tag: &str) -> PathBuf {
@@ -1087,6 +1257,77 @@ mod tests {
         assert!(!d.contains_key(OsStr::new("BAOBOO_ENTRY")));
         assert!(is_code_loading_env("NODE_EXTRA_CA_CERTS"));
         assert!(!is_code_loading_env("BAOBOO_HOME"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launcher_probe_deadline_reaps_its_own_inert_child() {
+        use std::time::{Duration, Instant};
+        let mut child = command(Path::new("/bin/sleep")).arg("20").spawn().unwrap();
+        assert_eq!(
+            wait_child_before(&mut child, Instant::now() + Duration::from_millis(45)).unwrap_err(),
+            ProbeFailure::ChildDeadline,
+        );
+        let status = child.try_wait().unwrap().expect("the probe child was reaped");
+        assert!(!status.success());
+        let done = command_before(
+            command(Path::new("/bin/sh")).args(["-c", "exit 0"]),
+            Instant::now() + Duration::from_secs(5),
+        );
+        assert!(done.is_ok_and(|status| status.success()));
+
+        let mut completed = command(Path::new("/bin/sh")).args(["-c", "exit 0"]).spawn().unwrap();
+        assert!(completed.wait().unwrap().success());
+        assert_eq!(wait_child_before(&mut completed, Instant::now()).unwrap_err(), ProbeFailure::Unverified);
+        let fixture = guard::temp_dir("missing-probe").join("not-an-executable");
+        assert_eq!(
+            command_before(&mut command(&fixture), Instant::now() + Duration::from_secs(5)).unwrap_err(),
+            ProbeFailure::Unverified,
+        );
+        assert_eq!(
+            command_before(command(Path::new("/bin/sh")).args(["-c", "exit 0"]), Instant::now()).unwrap_err(),
+            ProbeFailure::Unverified,
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn launcher_probe_reads_only_successful_bounded_inert_diagnostics() {
+        use std::time::{Duration, Instant};
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let captured = command_stderr_before(
+            command(Path::new("/bin/sh")).args(["-c", "printf '%s' 'fixture' >&2"]),
+            deadline,
+        );
+        assert_eq!(captured.as_deref(), Ok(&b"fixture"[..]));
+        assert_eq!(
+            command_stderr_before(
+                command(Path::new("/bin/sh")).args(["-c", "printf '%s' 'fixture' >&2; exit 1"]),
+                deadline,
+            ),
+            Err(ProbeFailure::Unverified),
+        );
+        assert_eq!(
+            command_stderr_before(
+                command(Path::new("/bin/sleep")).arg("20"),
+                Instant::now() + Duration::from_millis(45),
+            ),
+            Err(ProbeFailure::ChildDeadline),
+        );
+    }
+
+    #[test]
+    fn launcher_locations_share_one_layout_for_inventory_match_and_display() {
+        let home = Path::new("/fixture-home");
+        let expected = [".local/bin/baoboo", ".baoboo/bin/baoboo"];
+        assert_eq!(LauncherLocation::candidates(home), expected.map(|relative| home.join(relative)));
+        for (location, relative) in LauncherLocation::ALL.into_iter().zip(expected) {
+            assert_eq!(location.display(), format!("~/{relative}"));
+            #[cfg(unix)]
+            assert_eq!(LauncherLocation::from_suffix(&home.join(relative)), Some(location));
+        }
+        #[cfg(unix)]
+        assert_eq!(LauncherLocation::from_suffix(&home.join("bin/baoboo")), None);
     }
 
     #[test]

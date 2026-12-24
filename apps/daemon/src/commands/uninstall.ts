@@ -1,13 +1,35 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { owedFiles, remembered } from "../session-bind/owed-restore.js";
 import {
   homeStateFiles,
   removeAskForksFolder,
+  finishDelete,
+  removeFolders,
   removeHomeStateFiles,
 } from "../core/local-leftovers.js";
+import { eraseAllOutside, tidyOwed } from "../core/interrupted.js";
+import type { OwedRestore } from "../session-bind/owed-restore.js";
 import { claudeConfigDir } from "../core/host-config.js";
 import { dlBaseFile } from "./update.js";
-import { removePreAllowedTools } from "./preallow.js";
+import { preAllowRecordFile, removePreAllowedTools } from "./preallow.js";
+import {
+  holds,
+  merged,
+  nothingOwed,
+  owes,
+  owingFile,
+  owingLines,
+  readOwing,
+  retryOwing,
+  rulesOwed,
+  saveOwing,
+  toolsAway,
+  toolsMoved,
+  toolsOwed,
+  type Owing,
+} from "../core/removal-owed.js";
+import { driveAway, movedNote } from "../core/drive.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,8 +52,13 @@ import {
   removeStaleAppLoginItem,
   type AppLoginRemoval,
 } from "./app-login-item.js";
-import { unregisterTools } from "./tools.js";
-import { appBundleOf } from "./app-entry.js";
+import { SHARE_HOSTS, unregisterTools } from "./tools.js";
+import { APPS } from "../adapters/apps/index.js";
+import { entryPresent, listBackups } from "../adapters/connect.js";
+import { hostLocationsFile, knownLocations } from "../adapters/host-locations.js";
+import { liveCopyDir, prevCopyDir } from "../core/update-guard.js";
+import { ownNpmFolder } from "../core/install-recovery.js";
+import { appBundleOf, shellQuoted } from "./app-entry.js";
 import { escapesUp } from "../core/paths.js";
 
 export interface UninstallDeps {
@@ -42,6 +69,7 @@ export interface UninstallDeps {
   userHome: string;
   isTty: boolean;
   appLoginItem?: () => Promise<AppLoginRemoval>;
+  programDir?: string;
 }
 
 export const realUninstallDeps = (home: string): UninstallDeps => ({
@@ -159,6 +187,15 @@ function writeResult(
   }
 }
 
+function unreadRecord(file: string): boolean {
+  try {
+    JSON.parse(fs.readFileSync(file, "utf8"));
+    return false;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== "ENOENT";
+  }
+}
+
 function present(p: string): boolean {
   try {
     fs.lstatSync(p);
@@ -257,7 +294,6 @@ export async function uninstallCommand(opts: {
   }
 
   const shareLeft: Array<{ line: string; file?: string }> = [];
-  let shareKept = false;
   for (const a of cfg.agents) {
     try {
       const ctx = buildAgentContext(o.home, a, { logName: "uninstall", stderr: false, env });
@@ -265,13 +301,18 @@ export async function uninstallCommand(opts: {
         const bs = new BindStore(ctx.store);
         const b = bs.getBinding();
         if (b) {
-          const rep = restoreEffectsReport(b, { home: o.home, ai: a.actor_id.toLowerCase() });
+          const rctx = { home: o.home, ai: a.actor_id.toLowerCase() };
+          const [mine] = remembered([{ workdir: b.workdir, ...b.restore }], rctx);
+          const restore = { permissions: mine!.permissions, instructions: mine!.instructions };
+          bs.setBinding({ ...b, restore: { ...b.restore, ...restore } });
+          const rep = restoreEffectsReport({ restore }, rctx);
           const who = formatBaobooId(a.handle);
           if (rep.left.length === 0) {
+            if (rep.missing.some(driveAway)) bs.setOwed([...bs.getOwed(), mine!]);
             bs.clearBinding();
             out(
               rep.total > 0 && rep.missing.length === rep.total
-                ? `${who}: stopped sharing on this computer. Nothing was removed: the folder is not at ${b.workdir}. If you moved it, delete Baoboo's lines in its CLAUDE.local.md and .claude/settings.local.json.`
+                ? `${who}: stopped sharing on this computer. Nothing was removed: Baoboo did not find ${rep.missing.join(" or ")}. If you moved ${rep.missing.length > 1 ? "them" : "it"}, delete Baoboo's lines there.`
                 : rep.missing.length > 0
                   ? `${who}: stopped sharing on this computer and removed Baoboo's changes in ${b.workdir}. Not found, so not changed: ${rep.missing.join(", ")}.`
                   : `${who}: stopped sharing on this computer and removed Baoboo's changes in ${b.workdir}.`,
@@ -287,9 +328,12 @@ export async function uninstallCommand(opts: {
                 file: l.file,
               });
             }
-            shareKept = true;
           }
         }
+        if (!b && bs.damaged())
+          out(
+            `${formatBaobooId(a.handle)}: Baoboo could not read what it added to your project. If you shared this AI, delete Baoboo's lines there.`,
+          );
         bs.clearPending();
       } finally {
         ctx.close();
@@ -298,18 +342,45 @@ export async function uninstallCommand(opts: {
     }
   }
 
+  const owedNamed = new Set<string>();
+  const owedProjects: OwedRestore[] = [];
+  for (const x of tidyOwed(o.home, cfg.agents)) {
+    for (const l of x.left) owedNamed.add(l.file);
+    owedProjects.push(...x.owed);
+    if (x.moved.length > 0) out(movedNote(x.moved));
+    if (x.left.length === 0) continue;
+    out(
+      `${formatBaobooId(x.handle)}: Baoboo's lines from an earlier stop may still be in these files. Delete them yourself, or let Baoboo try again later:\n  ${x.left.map((l) => `${l.file}: ${l.edit}`).join("\n  ")}`,
+    );
+  }
+
   let toolsTouched = false;
-  for (const r of unregisterTools({ home: o.home, userHome: d.userHome }))
+  const tools = toolsAway(SHARE_HOSTS, o.home);
+  const lostTools = toolsMoved(SHARE_HOSTS, o.home);
+  if (lostTools.length > 0) out(movedNote(lostTools));
+  for (const r of unregisterTools({ home: o.home, userHome: d.userHome, env })) {
+    if (!r.ok) tools.push(...toolsOwed(r.app, o.home, d.userHome, env));
     if (r.changed || !r.ok) {
       out(r.message);
       toolsTouched = true;
     }
+  }
   if (toolsTouched)
     out(
       'Tool entries you added by hand (in a project\'s .mcp.json or another Claude folder) are left in place. Delete the "baoboo" entry there.',
     );
   const pre = removePreAllowedTools(o.home);
   if (pre) out(pre);
+  const owingAt = owingFile(d.userHome, env, o.home);
+  let found = merged(nothingOwed(), { projects: owedProjects, tools, rules: rulesOwed(o.home) });
+  const record = (more: Partial<Owing> = {}): void => {
+    found = merged(found, more);
+    saveOwing(owingAt, found);
+  };
+  const projectFiles = new Set([
+    ...owedNamed,
+    ...shareLeft.flatMap((e) => (e.file ? [e.file] : [])),
+  ]);
 
   const keyCopies = ((): number => {
     try {
@@ -330,12 +401,6 @@ export async function uninstallCommand(opts: {
   let incomplete = false;
   const holders = o.deleteKeys && present(o.home) ? holdersIn(o.home) : [];
   if (holders.length > 0) holdersStop = true;
-  if (o.deleteKeys && shareKept && present(o.home)) {
-    holdersStop = true;
-    out(
-      `Baoboo's local folder at ${o.home} was kept: it still holds the note of the changes above. Fix those files, then run:\n  baoboo uninstall --delete-keys`,
-    );
-  }
   if (holders.length > 0)
     out(
       `Baoboo is still running, so its local data folder was kept. Quit every Baoboo window and press Ctrl-C in any terminal where Baoboo is running, then run:\n  baoboo run --stop\n  baoboo uninstall --delete-keys\nStill running: ${holders.join(", ")}`,
@@ -348,7 +413,7 @@ export async function uninstallCommand(opts: {
     refused = true;
     out(homeRefusal(o.home, verdict, !resultFile));
   }
-  if (o.deleteKeys && holders.length === 0 && !shareKept && present(o.home) && isBaobooHome) {
+  if (o.deleteKeys && holders.length === 0 && present(o.home) && isBaobooHome) {
     let go = !!o.yes;
     if (!go) {
       if (!d.isTty && !o.ask) out("Deleting keys needs an answer in a terminal (or --yes).");
@@ -396,7 +461,9 @@ export async function uninstallCommand(opts: {
             home: o.home,
             all: true,
             out: () => undefined,
-            problems: (l, file) => leftEntries.push({ line: l, file }),
+            problems: (l, file) => {
+              if (!(file && owedNamed.has(file))) leftEntries.push({ line: l, file });
+            },
             env,
             guard: () => {
               if (isLink(o.home) || dirIdentity(o.home) !== checkedAs) throw new HomeChangedError();
@@ -418,13 +485,61 @@ export async function uninstallCommand(opts: {
             `Baoboo couldn't let the app know that ${name} was removed from this computer, and nothing here will try again after this. In the Baoboo app, open ${name} and remove this computer there.`,
           );
       let homeGone = false;
+      let kept = false;
       if (stopped || swapped()) {
         refused = true;
       } else {
+        const claudeDir = claudeConfigDir(env, d.userHome);
+        const isDefault = path.resolve(o.home) === baobooHomeIn(path.resolve(d.userHome));
+        let unsaved = false;
+        try {
+          if (owes(found) || readOwing(owingAt) === "unread") record();
+        } catch {
+          unsaved = true;
+        }
+        const erased = eraseAllOutside(o.home, cfg.agents, claudeDir, (all) => {
+          for (const f of owedFiles(all)) projectFiles.add(f);
+          record({ projects: all });
+        });
+        const stuck = [
+          ...(unsaved ? [owingAt] : []),
+          ...[hostLocationsFile(o.home), preAllowRecordFile(o.home)].filter(unreadRecord),
+          ...erased,
+          ...(isDefault ? removeAskForksFolder(claudeDir) : []),
+        ];
+        if (stuck.length > 0) {
+          kept = true;
+          incomplete = true;
+          leftEntries.push(...stuck.map((f) => ({ line: f, file: f })));
+          out(
+            `Baoboo kept its data folder at ${o.home}, because these could not be read or cleared and it needs the folder to find them:\n  ${stuck.join("\n  ")}\nCheck that you can open and change them (a damaged file can be deleted), then run:\n  baoboo uninstall --delete-keys`,
+          );
+        }
+      }
+      let others: string[] = [];
+      if (!refused && !kept) {
+        others = otherAppsLeft(o.home, d.userHome, env);
         const outside = homeStateFiles(o.home, { env });
-        fs.rmSync(o.home, { recursive: true, force: true });
+        const counters =
+          path.resolve(o.home) === baobooHomeIn(path.resolve(d.userHome))
+            ? ["roster-hwm", "policy-anchor", "team-anchor"].map((f) =>
+                path.join(stateFolder(d.userHome, process.platform, env), f),
+              )
+            : [];
+        const left = [...removeHomeStateFiles(outside), ...removeFolders(counters)];
+        try {
+          fs.rmSync(o.home, { recursive: true, force: true });
+        } catch {
+          const stuck = finishDelete(o.home);
+          if (stuck) {
+            out(`Baoboo could not delete ${stuck.path} (${stuck.code}).`);
+            try {
+              fs.mkdirSync(path.join(o.home, "agents"), { recursive: true });
+            } catch {
+            }
+          }
+        }
         homeGone = !present(o.home);
-        const left = removeHomeStateFiles(outside);
         if (left.length > 0) {
           incomplete = true;
           out(
@@ -436,7 +551,11 @@ export async function uninstallCommand(opts: {
           const rel = path.relative(path.resolve(o.home), path.resolve(f));
           return rel !== "" && !escapesUp(rel) && !path.isAbsolute(rel);
         };
-        const still = leftEntries.filter((e) => !(e.file && inside(e.file) && !present(e.file)));
+        const still = leftEntries.filter(
+          (e) =>
+            !(e.file && inside(e.file) && !present(e.file)) &&
+            !(e.file && projectFiles.has(e.file)),
+        );
         leftEntries.splice(0, leftEntries.length, ...still);
         const lines = leftEntries.map((e) => e.line).filter((l) => !left.includes(l));
         if (lines.length > 0 && homeGone) {
@@ -453,18 +572,11 @@ export async function uninstallCommand(opts: {
             leftEntries.flatMap((e) => (e.file ? [e.file] : [])),
           );
       }
-      if (homeGone && !stopped && path.resolve(o.home) === baobooHomeIn(path.resolve(d.userHome))) {
-        for (const f of ["roster-hwm", "policy-anchor", "team-anchor"])
-          fs.rmSync(path.join(stateFolder(d.userHome, process.platform, env), f), {
-            recursive: true,
-            force: true,
-          });
-        removeAskForksFolder(claudeConfigDir(env, d.userHome));
-      }
       if (homeGone) {
         deleted = true;
         out(`Deleted ${o.home}.`);
-      } else if (!refused) {
+        for (const l of others) out(l);
+      } else if (!refused && !kept) {
         incomplete = true;
         out(
           `Baoboo couldn't delete all of ${o.home}. Check that you can delete the files there. Then run again:\n  baoboo uninstall --delete-keys`,
@@ -476,6 +588,47 @@ export async function uninstallCommand(opts: {
       if (!refused) out("If you change your mind, run the same removal command again.");
     }
   }
+  const prev = prevCopyDir(d.programDir ?? liveCopyDir());
+  try {
+    fs.rmSync(prev, { recursive: true, force: true });
+  } catch {
+  }
+  if (present(prev)) {
+    incomplete = true;
+    leftEntries.push({ line: prev });
+    out(
+      `Baoboo couldn't delete the copy an update kept at ${prev}. To delete it, run:\n  sudo rm -rf ${shellQuoted(prev)}`,
+    );
+  }
+  let owing: Owing;
+  let listFailed = false;
+  try {
+    record();
+    owing = retryOwing(d.userHome, env, o.home, out);
+  } catch {
+    owing = found;
+    listFailed = true;
+  }
+  if (listFailed && !owes(owing)) {
+    incomplete = true;
+    leftEntries.push({ line: owingAt });
+    out(
+      `Not finished yet. Baoboo couldn't read or save its list of changes still to undo, at ${owingAt}. Baoboo keeps that file. Make it readable and its folder writable, then run the removal command again.`,
+    );
+  }
+  if (owes(owing)) {
+    incomplete = true;
+    const lines = owingLines(owing);
+    const kept = readOwing(owingAt);
+    const onRecord = kept !== "unread" && holds(kept, owing);
+    out(
+      `Not finished yet. Baoboo could not reach or change these:\n  ${lines.join("\n  ")}\n` +
+        (onRecord
+          ? "They are on record, and Baoboo tries again with your next baoboo command. Connect the drive or make the file readable, then run the removal command again."
+          : `Baoboo couldn't save this list to ${owingAt}, so it won't try these again by itself. Make the changes above yourself, or make that file's folder writable and run the removal command again.`),
+    );
+    leftEntries.push(...lines.map((line) => ({ line })));
+  }
   const stillThere = present(o.home);
   const earlier = o.deleteKeys && !existedAtStart ? recheckLeft(d.userHome, env, o.home) : [];
   if (earlier.length > 0) {
@@ -486,9 +639,9 @@ export async function uninstallCommand(opts: {
     leftEntries.push(...earlier.map((f) => ({ line: f, file: f })));
   }
   const verdictOut: UninstallVerdict = ((): UninstallVerdict => {
-    if (!o.deleteKeys) return !stillThere ? "deleted" : isBaobooHome ? "kept" : "refused";
-    if (!existedAtStart) return earlier.length > 0 ? "incomplete" : "deleted";
     if (holdersStop || incomplete) return "incomplete";
+    if (!o.deleteKeys) return !stillThere ? "deleted" : isBaobooHome ? "kept" : "refused";
+    if (!existedAtStart) return "deleted";
     if (refused || !isBaobooHome) return "refused";
     if (deleted && !stillThere) return "deleted";
     return declined ? "declined" : "incomplete";
@@ -516,13 +669,40 @@ export async function uninstallCommand(opts: {
     );
   }
   if (forInstaller && stillThere) out(stillActs);
-  if (!appBundleOf(o.execPath))
-    out("Last step, to remove the program itself, run:\n  npm uninstall -g baoboo-cli");
+  if (!appBundleOf(o.execPath)) {
+    const own = ownNpmFolder(d.userHome, d.programDir ?? liveCopyDir());
+    out(
+      `Last step, to remove the program itself, run:\n  npm uninstall -g ${own ? `--prefix ${shellQuoted(own)} ` : ""}baoboo-cli`,
+    );
+  }
   if (cfg.agents.length > 0)
     out(
       "This uninstall is for this computer. To remove an AI from your account, open it in the Baoboo app and choose Delete this AI.",
     );
   return incomplete ? 3 : 0;
+}
+
+function otherAppsLeft(home: string, userHome: string, env: NodeJS.ProcessEnv): string[] {
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  const copies = new Set<string>();
+  for (const app of APPS) {
+    if (!app.config) continue;
+    for (const at of knownLocations(app.config.host, { baobooHome: home, env, home: userHome })) {
+      for (const n of listBackups(at.file)) copies.add(path.join(path.dirname(at.file), n));
+      if ((SHARE_HOSTS as readonly string[]).includes(app.id) || seen.has(at.file)) continue;
+      seen.add(at.file);
+      if (entryPresent(app.config, at.file) === true)
+        lines.push(
+          `${app.title} still lists Baoboo in ${at.file}. To take it out, run:\n  baoboo disconnect ${app.id}\nOr delete the "baoboo" entry there.`,
+        );
+    }
+  }
+  if (copies.size > 0)
+    lines.push(
+      `Old copies of app settings that Baoboo made are still here. Delete them if you don't need them:\n  ${[...copies].join("\n  ")}`,
+    );
+  return lines;
 }
 
 function leftNote(userHome: string, env: NodeJS.ProcessEnv, home: string): string {

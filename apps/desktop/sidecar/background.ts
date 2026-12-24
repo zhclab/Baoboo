@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ConnectResult, RunnerClient } from "../../daemon/src/core/runner-sock.js";
 import type { AiStatus, RunnerStatus } from "../../daemon/src/core/supervisor.js";
-import type { AgentState, EngineLike, RunLike } from "./control.js";
+import type { AgentState, EndedWhy, EngineLike, RunLike } from "./control.js";
 
 export interface BackgroundDeps {
   version: string;
@@ -28,6 +28,7 @@ export interface AgentView {
   window_open?: "roster" | "approval";
   update_needed?: "client_too_old" | "upgrade_required";
   finishing?: "stop" | "restart" | "pause" | "remove";
+  ended?: EndedWhy;
 }
 
 export function viewOf(a: AiStatus): AgentView {
@@ -54,7 +55,11 @@ function baseView(a: AiStatus): AgentView {
     case "failed":
       return a.reason === "client_too_old" || a.reason === "upgrade_required"
         ? { state: "offline", update_needed: a.reason }
-        : { state: "offline" };
+        : a.reason === "ended"
+          ? { state: "offline", ended: "removed" }
+          : a.reason === "account_deleted"
+            ? { state: "offline", ended: "account_deleted" }
+            : { state: "offline" };
     default:
       return { state: "offline" };
   }

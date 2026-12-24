@@ -43,6 +43,12 @@ describe("bridge commands", () => {
     expect(invoke).toHaveBeenCalledWith("daemon_status", undefined);
   });
 
+  it("op-032-session: asking for the device key names the account it is for", async () => {
+    const invoke = vi.fn(async () => ({ key_id: "k", public_key: "p", code: "1", name: "Mac" }));
+    await make(invoke).bridge.ownerDeviceInfo("account");
+    expect(invoke).toHaveBeenCalledWith("owner_device_info", { ownerId: "account" });
+  });
+
   it("notify shows a native notification through the shell's own command (title, and a body only when given)", async () => {
     const invoke = vi.fn(async () => null);
     const { bridge } = make(invoke);
@@ -189,6 +195,20 @@ describe("bridge commands", () => {
     expect((await bridge.pauseAll()).paused).toBe(true);
     await bridge.resumeAll();
     expect(invoke.mock.calls.map((c) => c[0])).toEqual(["daemon_pause", "daemon_resume"]);
+  });
+
+  it("stopOthers calls its command and tells whether any still runs", async () => {
+    const invoke = vi.fn<InvokeFn>(async () => ({ ...status, others_running: true }));
+    const { bridge } = make(invoke);
+    expect((await bridge.stopOthers()).others_running).toBe(true);
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual(["daemon_stop_others"]);
+  });
+
+  it("removeEnded calls its command and answers with what is left", async () => {
+    const invoke = vi.fn<InvokeFn>(async () => ({ ...status, agents: [] }));
+    const { bridge } = make(invoke);
+    expect((await bridge.removeEnded()).agents).toEqual([]);
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual(["daemon_remove_ended"]);
   });
 
   it("beginSystemBrowserSignIn passes the provider and attempt ID", async () => {

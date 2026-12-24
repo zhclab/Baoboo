@@ -12,6 +12,7 @@ export interface PairedAgent {
   driver: string;
   state: AgentState;
   update_needed?: "client_too_old" | "upgrade_required";
+  ended?: "removed" | "account_deleted";
 }
 
 export interface DaemonStatus {
@@ -23,6 +24,8 @@ export interface DaemonStatus {
   background_refused?: string;
   background_start_failed?: true;
   older_program?: true;
+  others_running?: true;
+  others_ended?: true;
   finishing?: "pause" | "restart";
   update_notice?: UpdateNote;
 }
@@ -104,6 +107,8 @@ export interface DesktopBridge {
   startPairing(token: string, opts?: { deviceName?: string }): Promise<PairingResult>;
   pauseAll(): Promise<DaemonStatus>;
   resumeAll(): Promise<DaemonStatus>;
+  stopOthers(): Promise<DaemonStatus>;
+  removeEnded(): Promise<DaemonStatus>;
   replaceOlder(): Promise<SwitchResult>;
   ackUpdate(): Promise<void>;
   connectTools(agentId?: string): Promise<ToolsSetup>;
@@ -122,7 +127,7 @@ export interface DesktopBridge {
   fileUrl(fileId: string, opts?: { thumb?: boolean }): string;
   saveFile?(id: string, filename: string, kind?: "attachment" | "export"): Promise<string>;
   onStatus(handler: (s: DaemonStatus) => void): Promise<Unlisten>;
-  ownerDeviceInfo(): Promise<OwnerDeviceInfo>;
+  ownerDeviceInfo(ownerId: string): Promise<OwnerDeviceInfo>;
   ownerDeviceRetire(): Promise<string | null>;
   signOwnerTurn(args: OwnerTurnArgs): Promise<Record<string, unknown>>;
   signOwnerRegister(ownerId: string, aiId: string): Promise<Record<string, unknown>>;
@@ -267,7 +272,7 @@ export function createBridge(
       if (opts?.deviceName !== undefined) args.name = opts.deviceName;
       const v = await call("daemon_start_pairing", args);
       if (!isObj(v) || typeof v.handle !== "string" || typeof v.fingerprint !== "string")
-        throw new BridgeError("bad_response", "malformed pairing result");
+        throw new BridgeError("bad_response", "malformed connect result");
       return { handle: v.handle, fingerprint: v.fingerprint };
     },
     async notify(n) {
@@ -320,6 +325,12 @@ export function createBridge(
     async resumeAll() {
       return parseStatus(await call("daemon_resume"));
     },
+    async stopOthers() {
+      return parseStatus(await call("daemon_stop_others"));
+    },
+    async removeEnded() {
+      return parseStatus(await call("daemon_remove_ended"));
+    },
     async replaceOlder() {
       const v = await call("daemon_replace_older");
       const ok = ["switched", "nothing", "not_stopped", "failed"];
@@ -345,8 +356,8 @@ export function createBridge(
         throw new BridgeError("bad_response", "malformed sign-in note");
       return v;
     },
-    async ownerDeviceInfo() {
-      const v = await call("owner_device_info");
+    async ownerDeviceInfo(ownerId) {
+      const v = await call("owner_device_info", { ownerId });
       if (
         !isObj(v) ||
         typeof v.key_id !== "string" ||

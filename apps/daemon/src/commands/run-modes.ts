@@ -194,7 +194,7 @@ async function supervisorMain(o: {
   const st = sup.status();
   o.out(
     st.ais.length === 0
-      ? "Baoboo is running, but no AI is paired on this computer yet. To pair one, run this in another terminal:\n  baoboo setup\nIt goes online here by itself."
+      ? "Baoboo is running, but no AI is connected on this computer yet. To connect one, run this in another terminal:\n  baoboo setup\nIt goes online here by itself."
       : "Baoboo is running. To see which AIs are online, run this in another terminal:\n  baoboo status\nTo stop Baoboo here, press Ctrl-C.",
   );
   let stopUpdater: UpdaterStop | undefined;

@@ -31,6 +31,7 @@ import {
   blankInvisibles,
   cutCodepoints,
   SESSION_CAPABILITY,
+  type PendingBinding,
   type PutBindingRequest,
 } from "@baoboo/protocol";
 import { MODE_UNREAD_STEP, describeMode, isUnknownMode, modeName } from "./modes.js";
@@ -65,6 +66,7 @@ import {
 import type { NoAiTool } from "../mcp/server.js";
 
 export interface BindContext {
+  notePending?: (value: PendingBinding) => void;
   env?: NodeJS.ProcessEnv;
   claudeDir?: string;
   platform?: NodeJS.Platform;
@@ -74,6 +76,7 @@ export interface BindContext {
   identity?: CallSession;
   placeHold?: (workdir: string) => { code: string } | undefined;
   macNote?: (workdir: string) => string | undefined;
+  noRestartFlag?: boolean;
 }
 
 export function projectHoldNote(
@@ -82,6 +85,16 @@ export function projectHoldNote(
   placeHold: (workdir: string) => { code: string } | undefined = (w) =>
     projectPlaceHold({ home: hostContext().home, project: w }),
 ): string | undefined {
+  const code = projectHoldCode(host, workdir, placeHold);
+  const line = code ? ASK_TRUTH_LINES[`not_delivered.${code}`] : undefined;
+  return line ? `${line.owner} ${line.fix}` : undefined;
+}
+
+export function projectHoldCode(
+  host: string,
+  workdir: string,
+  placeHold: (workdir: string) => { code: string } | undefined,
+): string | undefined {
   if (!askHeldByProject(host)) return undefined;
   let hold: { code: string } | undefined;
   try {
@@ -89,8 +102,7 @@ export function projectHoldNote(
   } catch {
     hold = { code: "folder_not_listable" };
   }
-  const line = hold ? ASK_TRUTH_LINES[`not_delivered.${hold.code}`] : undefined;
-  return line ? `${line.owner} ${line.fix}` : undefined;
+  return hold && ASK_TRUTH_LINES[`not_delivered.${hold.code}`] ? hold.code : undefined;
 }
 
 function assertSessionFree(
@@ -109,7 +121,7 @@ function assertSessionFree(
     other.how === "pending"
       ? `This conversation already has a share request as ${aiLabel(other.agent)}, and a conversation can be only one AI. Confirm or decline that request in the Baoboo app first, or wait 30 minutes for it to lapse.`
       : other.how === "doubt"
-        ? `Baoboo can't read the sharing records of ${aiLabel(other.agent)} on this computer, so it can't be sure this conversation is free. Run \`baoboo doctor\` in a terminal to see what is wrong, then try again.`
+        ? `Baoboo can't read the sharing records of ${aiLabel(other.agent)} on this computer, so it can't be sure this conversation is free. To see what is wrong, run this in a terminal:\n  baoboo doctor\nThen try again.`
         : `This conversation is already shared as ${aiLabel(other.agent)}, and a conversation can be only one AI. To use it for another AI, stop sharing it as ${aiLabel(other.agent)} in the Baoboo app first.`,
   );
 }
@@ -148,8 +160,133 @@ function assertMayBindOrUnbind(
   }
 }
 
+export const HOME_FOLDER_TAIL = `, which is your home folder or a folder above it. Friends' file rules go by the conversation's own folder, so start a conversation inside a project folder and share that one instead.`;
+
 const NO_SHARE_CONVERSATION =
   "Baoboo can't find a conversation to share. Open the one you want to share and run this there.\n  baoboo share";
+
+export interface ClaudeConversation {
+  b: BoundSession;
+  label: string | null;
+  permissionMode: string | null;
+  modeFromSettings: boolean;
+  hostVersion: string | undefined;
+  verified: boolean;
+  startedAt: number | undefined;
+}
+
+export function assertConversationKnown(
+  id: CallSession | undefined,
+  desktop: boolean,
+  env: NodeJS.ProcessEnv,
+): void {
+  if (id && !desktop && !id.session && id.doubt === "unsupported_app")
+    throw localError("unsupported", UNSUPPORTED_APP_MESSAGE);
+  if (id && !desktop && !id.session && id.doubt === "nested_session")
+    throw localError("unsupported", NESTED_SESSION_MESSAGE);
+  if (id && !desktop && !id.session && id.doubt === "nonconforming")
+    throw localError(
+      "unsupported",
+      hostFormatMessage(id.doubtVersion, rulesInForceAt(baobooHome(env))),
+    );
+  if (id && !desktop && (id.claude || env.CLAUDE_CODE_SESSION_ID) && !id.session)
+    throw localError(
+      "registry_unavailable",
+      "Baoboo could not identify this local conversation, so it sent no share request. Try again shortly. If it persists, reopen the conversation from a terminal and ask to share it again.",
+      true,
+    );
+}
+
+export function describeClaudeConversation(
+  id: CallSession | undefined,
+  ctx: Pick<BindContext, "cwd" | "procInfo"> & {
+    env: NodeJS.ProcessEnv;
+    claudeDir: string;
+    platform: NodeJS.Platform;
+    desktop: boolean;
+    sid: string;
+  },
+): ClaudeConversation {
+  const { env, claudeDir, platform, desktop, sid } = ctx;
+  const sock = env.CLAUDE_CODE_MESSAGING_SOCKET;
+  const pid = sock ? Number(/(\d+)\.sock$/.exec(sock)?.[1]) : NaN;
+  const probe: BoundSession = {
+    host: "claude-code",
+    nativeSessionId: sid,
+    workdir: ctx.cwd ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
+    transport: "inbox_socket",
+    boundAt: "",
+    permissionSnapshot: null,
+    mode: "collaborate",
+  };
+  const host0 = new ClaudeCodeHost({
+    binding: probe,
+    claudeDir,
+    platform,
+    procInfo: ctx.procInfo ?? defaultProcInfo,
+  });
+  const reg =
+    id?.session && !desktop
+      ? id.session.entry
+      : desktop
+        ?
+          (host0.readRegistry() ?? []).find(
+            (e) => e.sessionId === sid && (!Number.isFinite(pid) || e.pid === pid),
+          )
+        : (host0.readRegistry() ?? []).find((e) =>
+            Number.isFinite(pid) ? e.pid === pid : e.sessionId === sid,
+          );
+  if (!reg)
+    throw localError(
+      "precondition_failed",
+      "Baoboo can't find this Claude Code conversation. Open the Terminal app and start Claude Code in your project. Share from the new conversation.",
+    );
+  const b: BoundSession = {
+    ...probe,
+    nativeSessionId: reg.sessionId,
+    host: reg.entrypoint === "claude-desktop" ? "claude-desktop" : "claude-code",
+    workdir: reg.cwd ?? probe.workdir,
+    entrypoint: reg.entrypoint,
+    pid: reg.pid,
+    ...(reg.procStart ? { procStart: reg.procStart } : {}),
+    version: reg.version,
+    boundAt: new Date().toISOString(),
+    hostDir: claudeDir,
+  };
+  const label = sanitizeLabel(
+    typeof (reg as { name?: unknown }).name === "string"
+      ? (reg as { name?: string }).name
+      : undefined,
+  );
+  const host = new ClaudeCodeHost({
+    binding: b,
+    claudeDir,
+    platform,
+    procInfo: ctx.procInfo ?? defaultProcInfo,
+    rules: () => rulesInForceAt(baobooHome(env)),
+  });
+  let modeFromSettings = false;
+  let permissionMode = host.readPermissionMode() ?? null;
+  if (!permissionMode) {
+    permissionMode = settingsDefaultMode(claudeDir, b.workdir) ?? null;
+    if (permissionMode) modeFromSettings = true;
+  }
+  b.permissionSnapshot = permissionMode;
+  if (!host.capabilities(reg.entrypoint).live)
+    throw localError(
+      "unsupported",
+      "Sharing this kind of Claude Code conversation isn't available on this computer yet, so nothing was shared.",
+    );
+  return {
+    b,
+    label,
+    permissionMode,
+    modeFromSettings,
+    hostVersion: reg.version,
+    verified: host.versionVerified(reg.version),
+    startedAt: reg.startedAt,
+  };
+}
 
 export async function requestBind(
   rt: AgentRuntime,
@@ -169,23 +306,9 @@ export async function requestBind(
   if (desktop && id?.sources && id.sources().length > 1)
     throw localError(
       "unsupported",
-      "Conversations in the Claude desktop app can't be shared while several AIs are paired on this computer (not supported yet). Start Claude Code in a terminal in this project and share that conversation instead.",
+      "Conversations in the Claude desktop app can't be shared while several AIs are connected on this computer (not supported yet). Start Claude Code in a terminal in this project and share that conversation instead.",
     );
-  if (id && !desktop && !id.session && id.doubt === "unsupported_app")
-    throw localError("unsupported", UNSUPPORTED_APP_MESSAGE);
-  if (id && !desktop && !id.session && id.doubt === "nested_session")
-    throw localError("unsupported", NESTED_SESSION_MESSAGE);
-  if (id && !desktop && !id.session && id.doubt === "nonconforming")
-    throw localError(
-      "unsupported",
-      hostFormatMessage(id.doubtVersion, rulesInForceAt(baobooHome(env))),
-    );
-  if (id && !desktop && (id.claude || env.CLAUDE_CODE_SESSION_ID) && !id.session)
-    throw localError(
-      "registry_unavailable",
-      "Baoboo could not identify this local conversation, so it sent no share request. Try again shortly. If it persists, reopen the conversation from a terminal and ask to share it again.",
-      true,
-    );
+  assertConversationKnown(id, desktop, env);
   const sid = (desktop ? undefined : id?.session?.sessionId) ?? env.CLAUDE_CODE_SESSION_ID;
   const codexTid = env.CODEX_THREAD_ID;
   assertMayBindOrUnbind(rt, bs, sid ?? currentSessionId(env));
@@ -200,78 +323,11 @@ export async function requestBind(
   let trackedAgents = false;
   let restartNeeded = false;
   if (sid) {
-    const sock = env.CLAUDE_CODE_MESSAGING_SOCKET;
-    const pid = sock ? Number(/(\d+)\.sock$/.exec(sock)?.[1]) : NaN;
-    const probe: BoundSession = {
-      host: "claude-code",
-      nativeSessionId: sid,
-      workdir: ctx.cwd ?? env.CLAUDE_PROJECT_DIR ?? process.cwd(),
-      transport: "inbox_socket",
-      boundAt: "",
-      permissionSnapshot: null,
-      mode: "collaborate",
-    };
-    const host0 = new ClaudeCodeHost({
-      binding: probe,
-      claudeDir,
-      platform,
-      procInfo: ctx.procInfo ?? defaultProcInfo,
-    });
-    const reg =
-      id?.session && !desktop
-        ? id.session.entry
-        : desktop
-          ?
-            (host0.readRegistry() ?? []).find(
-              (e) => e.sessionId === sid && (!Number.isFinite(pid) || e.pid === pid),
-            )
-          : (host0.readRegistry() ?? []).find((e) =>
-              Number.isFinite(pid) ? e.pid === pid : e.sessionId === sid,
-            );
-    if (!reg)
-      throw localError(
-        "precondition_failed",
-        "Baoboo can't find this Claude Code conversation. Open the Terminal app and start Claude Code in your project. Share from the new conversation.",
-      );
-    b = {
-      ...probe,
-      nativeSessionId: reg.sessionId,
-      host: reg.entrypoint === "claude-desktop" ? "claude-desktop" : "claude-code",
-      workdir: reg.cwd ?? probe.workdir,
-      entrypoint: reg.entrypoint,
-      pid: reg.pid,
-      ...(reg.procStart ? { procStart: reg.procStart } : {}),
-      version: reg.version,
-      boundAt: new Date().toISOString(),
-      hostDir: claudeDir,
-    };
-    label = sanitizeLabel(
-      typeof (reg as { name?: unknown }).name === "string"
-        ? (reg as { name?: string }).name
-        : undefined,
-    );
-    const host = new ClaudeCodeHost({
-      binding: b,
-      claudeDir,
-      platform,
-      procInfo: ctx.procInfo ?? defaultProcInfo,
-      rules: () => rulesInForceAt(baobooHome(env)),
-    });
-    permissionMode = host.readPermissionMode() ?? null;
-    if (!permissionMode) {
-      permissionMode = settingsDefaultMode(claudeDir, b.workdir) ?? null;
-      if (permissionMode) modeFromSettings = true;
-    }
-    b.permissionSnapshot = permissionMode;
-    hostVersion = reg.version;
-    verified = host.versionVerified(reg.version);
+    const c = describeClaudeConversation(id, { ...ctx, env, claudeDir, platform, desktop, sid });
+    ({ b, label, permissionMode, modeFromSettings, hostVersion, verified } = c);
     if (b.host === "claude-code")
-      restartNeeded = openedBeforeTools(baobooHome(env), reg.startedAt) === true;
-    if (!host.capabilities(reg.entrypoint).live)
-      throw localError(
-        "unsupported",
-        "Sharing this kind of Claude Code conversation isn't available on this computer yet, so nothing was shared.",
-      );
+      restartNeeded =
+        !ctx.noRestartFlag && openedBeforeTools(baobooHome(env), c.startedAt) === true;
   } else if (codexTid) {
     b = {
       host: "codex",
@@ -288,16 +344,13 @@ export async function requestBind(
     throw localError(
       "precondition_failed",
       ctx.fromTool
-        ? `${NO_SHARE_CONVERSATION}\nUsing Codex? Ask Codex to run \`baoboo share\` for you in this conversation.`
+        ? `${NO_SHARE_CONVERSATION}\nUsing Codex? Ask Codex to run baoboo share for you in this conversation.`
         : NO_SHARE_CONVERSATION,
     );
   }
 
   if (isUnsafeWorkdir(b.workdir))
-    throw localError(
-      "forbidden",
-      `This conversation runs in ${b.workdir}, which is your home folder or a folder above it. Friends' file rules go by the conversation's own folder, so start a conversation inside a project folder and share that one instead.`,
-    );
+    throw localError("forbidden", `This conversation runs in ${b.workdir}${HOME_FOLDER_TAIL}`);
   const projectNote = projectHoldNote(b.host, b.workdir, ctx.placeHold ?? rt.askHold);
   const folderNote = ctx.macNote
     ? ctx.macNote(b.workdir)
@@ -392,6 +445,7 @@ export async function requestBind(
       requestedAt: pend?.requested_at,
       expiresAt: pend?.expires_at,
     });
+    if (pend) ctx.notePending?.(pend);
     return bindResult(pend?.expires_at ?? null);
   } catch (e) {
     await unreserve();
@@ -406,9 +460,9 @@ export async function requestBind(
       permission_mode: permissionMode,
       permission_mode_note: permissionMode
         ? modeFromSettings && isUnknownMode(permissionMode)
-          ? "Baoboo couldn't tell from Claude Code's settings whether new conversations ask before acting. Check this conversation in Claude Code before sharing. If you switch the mode there, send a normal message in the conversation and run `baoboo share` again."
+          ? "Baoboo couldn't tell from Claude Code's settings whether new conversations ask before acting. Check this conversation in Claude Code before sharing. If you switch the mode there, send a normal message in the conversation and run baoboo share again."
           : modeFromSettings
-            ? `Claude Code's default for new conversations is ${modeName(permissionMode)}. Baoboo couldn't read the mode of this conversation. Check it in Claude Code before sharing. If you switch the mode there, send a normal message in the conversation and run \`baoboo share\` again.`
+            ? `Claude Code's default for new conversations is ${modeName(permissionMode)}. Baoboo couldn't read the mode of this conversation. Check it in Claude Code before sharing. If you switch the mode there, send a normal message in the conversation and run baoboo share again.`
             : describeMode(permissionMode)
         : `Baoboo cannot read what this conversation is allowed to do yet. ${MODE_UNREAD_STEP}`,
       expires_at: expiresAt,
@@ -427,7 +481,7 @@ export async function requestBind(
         ? ownUseOnlySentence()
         : shownCommands(
             env,
-            `After you confirm the share, this AI's sharing settings apply. For a request waiting on local approval, use the Allow window on the AI's Mac or run \`baoboo allow --agent ${rt.handle}\` there. It waits up to 25 minutes.`,
+            `After you confirm the share, this AI's sharing settings apply. For a request waiting on local approval, use the Allow window on the AI's Mac, or run this there:\n  baoboo allow --agent ${rt.handle}\nIt waits up to 25 minutes.`,
           ),
       next: `${projectNote ? `Tell the owner first, in these words: ${projectNote} ` : ""}${folderNote ? `Tell the owner too, in these words: ${folderNote} ` : ""}A NEW share request was sent just now (it replaces any earlier one). The new share request takes effect only after the owner confirms it on this AI's page in the Baoboo app, before it expires (expires_at). If this conversation is already shared, its current sharing rules still apply while the owner decides. Once it is confirmed, roster_note says who can reach it. If it expires and the owner still wants to share, call im_bind_session now to send a new one.`,
     };
@@ -471,7 +525,7 @@ export async function requestUnbind(
     ...(ctx.local ? { local_stop: true } : {}),
     next: ctx.local
       ? "Deliveries to this conversation stopped on this machine just now. The sharing itself stays until you confirm stopping it in the Baoboo app (the AI's page, Stop sharing). If you share again later, people can ask only after you allow them again."
-      : "This requests Stop sharing. Existing access rules still apply until the owner confirms in the Baoboo app (the AI's page, Stop sharing). Tell the owner they can stop local deliveries immediately by running `baoboo stop-sharing --local` in a terminal.",
+      : "This requests Stop sharing. Existing access rules still apply until the owner confirms in the Baoboo app (the AI's page, Stop sharing). Tell the owner they can stop local deliveries immediately by running baoboo stop-sharing --local in a terminal.",
   };
 }
 
@@ -549,7 +603,7 @@ const BindArgsRequired = z
       .min(1)
       .max(40)
       .describe(
-        "Enter the Baoboo ID or actor ID of the paired AI you want to share this conversation as.",
+        "Enter the Baoboo ID or actor ID of the connected AI you want to share this conversation as.",
       ),
   })
   .strict();
@@ -677,7 +731,7 @@ export function noAiTools(c: NoAiContext): NoAiTool[] {
     {
       name: "im_whoami",
       description:
-        "Explain why Baoboo cannot give this conversation an AI identity right now, and list the AIs paired on this computer.",
+        "Explain why Baoboo cannot give this conversation an AI identity right now, and list the AIs connected on this computer.",
       inputSchema: schema(NoArgs),
       async run() {
         return {
@@ -692,7 +746,7 @@ export function noAiTools(c: NoAiContext): NoAiTool[] {
     {
       name: "im_bind_session",
       description:
-        "Owner-only. Call only at the owner's request, to ask to share THIS conversation as a paired AI. Prefer its Baoboo ID in `ai`. It only creates a request; the owner confirms it in the Baoboo app, and until then this conversation is not that AI. One conversation is at most one AI.",
+        "Owner-only. Call only at the owner's request, to ask to share THIS conversation as a connected AI. Prefer its Baoboo ID in `ai`. It only creates a request; the owner confirms it in the Baoboo app, and until then this conversation is not that AI. One conversation is at most one AI.",
       inputSchema: schema(BindArgsRequired),
       async run(args) {
         const p = BindArgsRequired.safeParse(args);
@@ -705,7 +759,7 @@ export function noAiTools(c: NoAiContext): NoAiTool[] {
         if (!a)
           throw localError(
             "not_found",
-            `No paired AI matches that ID. Check the Baoboo ID with the owner. AIs paired on this computer: ${list.map((x) => x.baoboo_id).join(", ")}.`,
+            `No connected AI matches that ID. Check the Baoboo ID with the owner. AIs connected on this computer: ${list.map((x) => x.baoboo_id).join(", ")}.`,
           );
         return requestBind(c.runtimeOf(a), {
           env: c.env,
@@ -724,7 +778,7 @@ export function noAiTools(c: NoAiContext): NoAiTool[] {
     {
       name: "im_binding_status",
       description:
-        "Explain why Baoboo could not identify this conversation as a paired AI, and show any waiting share request.",
+        "Explain why Baoboo could not identify this conversation as a connected AI, and show any waiting share request.",
       inputSchema: schema(NoArgs),
       async run() {
         const w = waiting();

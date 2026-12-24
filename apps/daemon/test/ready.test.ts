@@ -125,7 +125,7 @@ describe("point 2: a runner that is starting is never 'not running'", () => {
       await readyCommand({ home, expect: "0.3.1", out: (l) => out.push(l), timeoutMs: 300 }),
     ).toBe(4);
     expect(out).toEqual([
-      "Baoboo's data lock is held, but the background program has not answered.",
+      "Baoboo started but isn't answering. Give it a moment, then check again.",
     ]);
     expect(out.join("\n")).not.toMatch(/starting|not running/i);
   });
@@ -138,7 +138,7 @@ describe("point 2: a runner that is starting is never 'not running'", () => {
     const out: string[] = [];
     expect(await readyCommand({ home, out: (l) => out.push(l), timeoutMs: 100 })).toBe(4);
     expect(out).toEqual([
-      "Baoboo's data lock is held, but the background program has not answered.",
+      "Baoboo started but isn't answering. Give it a moment, then check again.",
     ]);
     expect(out.join("\n")).not.toMatch(/starting|is running|not running/i);
   });

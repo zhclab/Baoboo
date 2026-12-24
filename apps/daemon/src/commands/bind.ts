@@ -89,7 +89,7 @@ export function chooseAgent(
     if (one.size === 1) return holders[0]!.agent;
   }
   throw new Error(
-    `Several AIs are paired on this computer (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}) and this conversation is not shared as one of them. To say which AI you mean, run:\n  baoboo ${command} --ai <Baoboo ID>`,
+    `Several AIs are connected on this computer (${cfg.agents.map((a) => formatBaobooId(a.handle)).join(", ")}) and this conversation is not shared as one of them. To say which AI you mean, run:\n  baoboo ${command} --ai <Baoboo ID>`,
   );
 }
 

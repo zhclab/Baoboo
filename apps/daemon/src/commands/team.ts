@@ -38,7 +38,7 @@ export interface TeamOptions {
 }
 
 export const TEAM_NO_AIS =
-  "A team needs at least two of your AIs paired on this computer. To pair another one, run:\n  baoboo setup --add";
+  "A team needs at least two of your AIs connected on this computer. To connect another one, run:\n  baoboo setup --add";
 
 const label = (a: { name: string; baoboo_id: string }): string =>
   `${shownName(a.name)} (${formatBaobooId(a.baoboo_id)})`;
@@ -105,7 +105,7 @@ export async function teamCommand(o: TeamOptions): Promise<number> {
       const c = id ? all.find((x) => x.agent.handle === id) : undefined;
       if (!c)
         throw new Error(
-          `No AI with Baoboo ID ${arg} is paired on this computer. To see the AIs here, run:\n  baoboo status`,
+          `No AI with Baoboo ID ${arg} is connected on this computer. To see the AIs here, run:\n  baoboo status`,
         );
       return c;
     };

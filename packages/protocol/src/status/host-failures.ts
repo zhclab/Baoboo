@@ -182,7 +182,7 @@ export const HOST_FAILURES: Readonly<Record<HostFailureReason, HostFailureInfo>>
     phase: "error",
     full: "The AI's computer is set to start it with extra options that are not allowed for other people's messages.",
     ownerFix:
-      "On the AI's computer, check this AI's cli_args in Baoboo's config.yaml. Remove the extra launch options you added (a model or an effort may stay), then try again.",
+      "On the AI's computer, open Baoboo's config.yaml. Delete the extra launch options in this AI's cli_args (a model or an effort may stay). Then try again. Stuck? Email info@heybaoboo.com.",
     heals: false,
     resend: "after_fix",
     blocksHost: false,

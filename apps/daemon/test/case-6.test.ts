@@ -376,7 +376,7 @@ describe("an Allow after the question ended", () => {
 import { vi } from "vitest";
 import { TURN_STALE_MS } from "../src/session-bind/window-turn.js";
 
-describe("review 1: the helper really watches its caller", () => {
+describe("the helper really watches its caller", () => {
   it("main.swift assigns callerGone from the parent's kernel identity (compiled and run on a Mac)", () => {
     const src = fs.readFileSync(
       path.join(__dirname, "../native/approve-helper/main.swift"),
@@ -386,7 +386,7 @@ describe("review 1: the helper really watches its caller", () => {
   });
 });
 
-describe("review 2: a turn is not lost by waiting", () => {
+describe("a turn is not lost by waiting", () => {
   it("a holder created long ago but still touching its ticket keeps the turn; one that stopped touching it loses it", async () => {
     const dir = tmp();
     const a = await acquireTurn(dir, undefined, {
@@ -416,7 +416,7 @@ describe("review 2: a turn is not lost by waiting", () => {
   });
 });
 
-describe("review 3: the time spent counts from the window on the screen", () => {
+describe("the time spent counts from the window on the screen", () => {
   it("a real Not now after 15 minutes of waiting for the screen is declined, not unanswered", async () => {
     const r = makeGrantRig();
     try {

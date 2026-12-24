@@ -40,14 +40,14 @@ describe("friend runs: auto memory off", () => {
     ).toBe("1");
   });
   it.each(["claude-glm", "claude-kimi", "claude-deepseek"])(
-    "review A: a confined %s run has auto memory off even when the owner's env says 0; the owner's own run keeps the owner's value",
+    "a confined %s run has auto memory off even when the owner's env says 0; the owner's own run keeps the owner's value",
     (name) => {
       const spec = getAdapter(name, { adapters: {} })!.spec;
       expect(adapterEnv(spec, OWNER_ENV, true, {}).CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBe("1");
       expect(adapterEnv(spec, OWNER_ENV, false, {}).CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBe("0");
     },
   );
-  it("review A: another program's confined run is not touched", () => {
+  it("another program's confined run is not touched", () => {
     const spec = getAdapter("qwen", { adapters: {} })!.spec;
     expect(adapterEnv(spec, OWNER_ENV, true, {}).CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBeUndefined();
   });

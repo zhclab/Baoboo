@@ -24,6 +24,7 @@
     "./ask/status": "./src/ask/status.ts",
     "./host-measured": "./src/host-measured.ts",
     "./release-accept": "./src/release-accept.ts",
+    "./onecmd-owner": "./src/onecmd-http.ts",
     "./markdown": "./src/markdown.ts",
     "./mention-names": "./src/mention-names.ts",
     "./message-preview": "./src/message-preview.ts"

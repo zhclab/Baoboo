@@ -582,7 +582,7 @@ mod tests {
     #[test]
     fn a_crashing_sidecar_is_never_given_up_on() {
         let dir = crate::home::guard::temp_dir("crash");
-        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir(&dir).unwrap();
         let script = dir.join("crash.sh");
         std::fs::write(
             &script,
@@ -597,21 +597,33 @@ mod tests {
         let sup = Supervisor::start(test_spec(script), policy, |_, _| {});
         let deadline = Instant::now() + Duration::from_secs(20);
         while count_starts(&dir) < 15 && Instant::now() < deadline {
-            assert_ne!(sup.state(), SidecarState::Stopped);
+            if sup.state() == SidecarState::Stopped {
+                break;
+            }
             thread::sleep(Duration::from_millis(20));
         }
-        assert!(count_starts(&dir) >= 15);
-        assert_ne!(sup.state(), SidecarState::Stopped);
-        assert_eq!(
-            sup.request("status", Value::Null, Duration::from_millis(100))
-                .unwrap_err()
-                .code,
-            "sidecar_unavailable"
-        );
-        let t = Instant::now();
+        let starts = count_starts(&dir);
+        let before_request = sup.state();
+        let requested = Instant::now();
+        let result = sup.request("status", Value::Null, Duration::from_secs(2));
+        let request_time = requested.elapsed();
+        let after_request = sup.state();
+        let stopping = Instant::now();
         sup.stop();
-        assert!(t.elapsed() < Duration::from_secs(5));
-        let _ = std::fs::remove_dir_all(&dir);
+        let stop_time = stopping.elapsed();
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert!(starts >= 15, "only {starts} starts");
+        assert_ne!(before_request, SidecarState::Stopped);
+        assert_ne!(after_request, SidecarState::Stopped);
+        let err = result.unwrap_err();
+        assert!(
+            matches!(err.code.as_str(), "sidecar_unavailable" | "sidecar_exited"),
+            "unexpected error: {}",
+            err.code,
+        );
+        assert!(request_time < Duration::from_secs(1), "request took {request_time:?}");
+        assert!(stop_time < Duration::from_secs(5));
     }
 
     #[cfg(unix)]

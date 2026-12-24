@@ -1,8 +1,38 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { homeOfEnv } from "./host-paths.js";
+import fs from "node:fs";
+import path from "node:path";
 import { readinessGuidance } from "../commands/install-readiness.js";
+import { liveCopyDir } from "./update-guard.js";
 
 export const INSTALL_REPORT_ENV = { BAOBOO_UPDATE_REPORT: "1" } as const;
+
+export function ownNpmFolder(
+  home: string | undefined,
+  live: string = liveCopyDir(),
+): string | undefined {
+  if (!home) return undefined;
+  const own = path.join(home, ".npm-global");
+  const real = (p: string): string => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  return real(live) === real(path.join(own, "lib", "node_modules", "baoboo-cli")) ? own : undefined;
+}
+
+export function installerEnv(env: NodeJS.ProcessEnv, live?: string): NodeJS.ProcessEnv {
+  const run: NodeJS.ProcessEnv = { ...env, ...INSTALL_REPORT_ENV };
+  const own = ownNpmFolder(homeOfEnv(env), live);
+  if (own) {
+    delete run.NPM_CONFIG_PREFIX;
+    run.npm_config_prefix = own;
+  }
+  return run;
+}
 const INSTALL_REPORT = "baoboo-install-v1\n";
 const ADVICE_REPORT = INSTALL_REPORT + "recovery\n";
 

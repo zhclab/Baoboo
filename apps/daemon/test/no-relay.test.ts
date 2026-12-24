@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -131,6 +132,7 @@ process.exit(0);
     cleanups.push(() => void kids.forEach((k) => k.kill("SIGKILL")));
     const r = await startSupervisor({
       home,
+      env: fixtureApiEnv(home),
       version: "1",
       startedBy: "desktop",
       out: () => undefined,

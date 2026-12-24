@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
+import { fixtureApiEnv } from "./fixture-api.js";
 import { type ChildProcess } from "node:child_process";
 import { spawnLeashed } from "./leash.js";
 import fs from "node:fs";
@@ -53,6 +54,7 @@ describe("T-second: a second AI paired while the program runs", () => {
     const gate = new Promise<void>((r) => (release = r));
     const r = await startSupervisor({
       home,
+      env: fixtureApiEnv(home),
       version: "9.9.9",
       startedBy: "run",
       out: () => undefined,

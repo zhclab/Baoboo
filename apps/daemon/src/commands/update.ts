@@ -16,7 +16,7 @@ import {
   collectInstallReceipt,
   failedInstallGuidance,
   installResult,
-  INSTALL_REPORT_ENV,
+  installerEnv,
   limitInstallerDrain,
   type InstallRun,
 } from "../core/install-recovery.js";
@@ -194,7 +194,7 @@ export async function fetchLatest(
   const bytes = await fetchSigned(f, base, "latest.json", {
     timeoutMs,
     ...(keys ? { keys } : {}),
-    ...(retryWaitsMs ? { retryWaitsMs } : {}),
+    ...(retryWaitsMs ? { retryWaitsMs, retryBudgetMs: timeoutMs } : {}),
   });
   const j: LatestInfo = parseLatestJson(bytes);
   const notes = cleanNotes(j.notes_en);
@@ -290,6 +290,19 @@ export async function updateCommand(o: {
     );
     return 0;
   }
+  let script: string;
+  try {
+    script = (
+      await fetchSigned(f, base, "install.sh", {
+        timeoutMs: 15000,
+        ...(o.releaseKeys ? { keys: o.releaseKeys } : {}),
+        ...(quiet ? { retryWaitsMs: quiet, retryBudgetMs: 15_000 } : {}),
+      })
+    ).toString("utf8");
+  } catch (e) {
+    out(updateFailedText("Could not download the installer, so nothing was changed.", e));
+    return 1;
+  }
   out(
     cmp < 0
       ? "Installing the older Baoboo, as you asked ..."
@@ -297,19 +310,6 @@ export async function updateCommand(o: {
         ? "Reinstalling Baoboo ..."
         : "Installing the newer Baoboo ...",
   );
-  let script: string;
-  try {
-    script = (
-      await fetchSigned(f, base, "install.sh", {
-        timeoutMs: 15000,
-        ...(o.releaseKeys ? { keys: o.releaseKeys } : {}),
-        ...(quiet ? { retryWaitsMs: quiet } : {}),
-      })
-    ).toString("utf8");
-  } catch (e) {
-    out(updateFailedText("Could not download the installer, so nothing was changed.", e));
-    return 1;
-  }
   let installer: InstallRun;
   try {
     const result = await (o.runScript ?? runShell)(script, {
@@ -386,7 +386,7 @@ function runShell(script: string, env: NodeJS.ProcessEnv): Promise<InstallRun> {
   return new Promise((resolve) => {
     const p = spawn("/bin/sh", ["-s"], {
       stdio: ["pipe", "pipe", "pipe", "pipe"],
-      env: { ...env, ...INSTALL_REPORT_ENV },
+      env: installerEnv(env),
     });
     const receipt = collectInstallReceipt(script);
     limitInstallerDrain(p);

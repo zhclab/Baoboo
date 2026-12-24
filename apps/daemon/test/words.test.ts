@@ -49,11 +49,9 @@ describe("one wording for updating the app's copy and switching a running copy",
 });
 
 describe("the installer's own restore message", () => {
-  it("says to run the install line again, not 'follow the Mac install steps'", () => {
+  it("says to paste the command again, not 'follow the Mac install steps'", () => {
     const sh = readFileSync(join(__dirname, "../../../tools/install/install-macos.sh"), "utf8");
     expect(sh).not.toMatch(/follow the Mac install steps/);
-    expect(sh).toMatch(
-      /Your previous app is back at \$APP\. To try again, open heybaoboo\.com on your Mac and run the install line there again\./,
-    );
+    expect(sh).toMatch(/Your previous app is back at \$APP\. Paste the command again\./);
   });
 });

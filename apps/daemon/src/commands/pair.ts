@@ -25,6 +25,7 @@ import { generateDeviceKey, saveDeviceKey } from "../core/keys.js";
 import { pinPairedAiName } from "../core/paired-name.js";
 import {
   clearPairingNote,
+  endPairingNote,
   finishInterrupted,
   takeBack,
   writePairingNote,
@@ -82,7 +83,7 @@ const newCode = (): string => `To get a new code, ${RETRY_SAME_COMMAND}.`;
 export const FRESH_SETUP_COMMAND =
   "To get a fresh command, open the AI in My AIs in the Baoboo app. Copy the command shown there, or choose Settings, then Connect another computer. If the AI is gone, choose Add your AI to make a new one.";
 export const pairCodeExpired = (): string =>
-  `The pairing code expired before it was approved. If the Baoboo app refused it (for example "You already have the most AIs for now."), move an AI here first. Remove its old computer on that AI's page in the app. Then ${newCode().replace(/^To /, "to ")}`;
+  `The connect code expired before it was approved. If the Baoboo app refused it (for example "You already have the most AIs for now."), move an AI here first. Remove its old computer on that AI's page in the app. Then ${newCode().replace(/^To /, "to ")}`;
 export const PAIR_CODE_EXPIRED = pairCodeExpired();
 
 export const PAIR_CANT_REACH =
@@ -103,7 +104,7 @@ const pairGaveUp = (offline: boolean, last: unknown): Error =>
 export const pairRefused = () =>
   ({
     no_free_slot: `You already have the most AIs for now, so nothing was added. To move an AI here, remove its old computer on that AI's page in the Baoboo app. ${newCode()}`,
-    unknown: `The Baoboo app refused this pairing, so nothing was added to this computer. Open the Baoboo app to see why. ${newCode()}`,
+    unknown: `The Baoboo app refused this connection, so nothing was added to this computer. Open the Baoboo app to see why. ${newCode()}`,
   }) as const;
 export const PAIR_REFUSED = pairRefused();
 
@@ -111,11 +112,11 @@ export const PAIR_CODE_INVALID =
   "That setup code is not valid: it is wrong, expired or already used, so nothing was added. Get a new setup code in the Baoboo app and run the command again.";
 
 export const pairKeyUnconfirmed = (checkCode: string): string =>
-  `Baoboo couldn't confirm pairing. On your AI's page, choose "Not mine" only on a request waiting for approval with check code ${checkCode}. Then copy a fresh setup command from that page and run it.`;
-export const PAIR_START_NO_CODE = `Baoboo couldn't get a pairing code. Run your original command again to get a fresh code.`;
+  `Baoboo couldn't confirm the connection. On your AI's page, choose "Not mine" only on a request waiting for approval with check code ${checkCode}. Then copy a fresh setup command from that page and run it.`;
+export const PAIR_START_NO_CODE = `Baoboo couldn't get a connect code. Run your original command again to get a fresh code.`;
 
 export const pairRemovedWhileWaiting = (token = false): string =>
-  `This computer was removed in the Baoboo app instead of being confirmed, so nothing was added. ${token ? FRESH_SETUP_COMMAND : `To pair it again, ${RETRY_SAME_COMMAND}.`}`;
+  `This computer was removed in the Baoboo app instead of being confirmed, so nothing was added. ${token ? FRESH_SETUP_COMMAND : `To connect it again, ${RETRY_SAME_COMMAND}.`}`;
 export const PAIR_REMOVED_WHILE_WAITING = pairRemovedWhileWaiting();
 
 export function codeLasts(expiresAt: string, now: number = Date.now()): string {
@@ -205,7 +206,7 @@ export async function pairCommand(o: PairOptions): Promise<PairResult> {
   const pair = res.data;
   if (pair.fingerprint !== key.fingerprint) {
     throw new Error(
-      `The check code Baoboo's server sent back (${pair.fingerprint}) doesn't match this computer's (${key.fingerprint}), so this computer stopped pairing. Don't approve that request. Get a new pairing code or copy a fresh setup command.`,
+      `The check code Baoboo's server sent back (${pair.fingerprint}) doesn't match this computer's (${key.fingerprint}), so this computer stopped connecting. Don't approve that request. Get a new connect code or copy a fresh setup command.`,
     );
   }
   const dir = cfgStore.paths.agentDir(pair.device_id);
@@ -233,19 +234,23 @@ export async function pairCommand(o: PairOptions): Promise<PairResult> {
       },
     });
   } catch (e) {
-    fs.rmSync(dir, { recursive: true, force: true });
-    if (isHiccup(e) || (e as { lastHiccup?: boolean }).lastHiccup)
+    const code = (e as { code?: string }).code;
+    const unknown = isHiccup(e) || (e as { lastHiccup?: boolean }).lastHiccup === true;
+    if (!unknown && (code === "device_not_confirmed" || code === "device_revoked"))
+      fs.rmSync(dir, { recursive: true, force: true });
+    else endPairingNote(dir);
+    if (unknown)
       throw Object.assign(new Error(pairKeyUnconfirmed(key.fingerprint)), {
         code: "pair_unconfirmed",
       });
-    if ((e as { code?: string }).code === "device_not_confirmed")
+    if (code === "device_not_confirmed")
       throw Object.assign(
         new Error(
           `Nobody approved this computer in the Baoboo app in time. ${FRESH_SETUP_COMMAND}`,
         ),
         { code: "device_not_confirmed" },
       );
-    if ((e as { code?: string }).code === "device_revoked")
+    if (code === "device_revoked")
       throw Object.assign(new Error(pairRemovedWhileWaiting(true)), {
         code: "device_revoked",
       });
@@ -279,6 +284,7 @@ export async function pairCommand(o: PairOptions): Promise<PairResult> {
     );
     clearPairingNote(dir);
   } catch (e) {
+    endPairingNote(dir);
     throw await withPairingUndone(e, async () => {
       await api.request("DELETE", "/v1/agents/devices/self", { maxRetries: 2 });
       fs.rmSync(dir, { recursive: true, force: true });
@@ -286,7 +292,7 @@ export async function pairCommand(o: PairOptions): Promise<PairResult> {
   }
   const handle = me.data.actor.handle;
   if (!o.short) {
-    out(`Paired as Baoboo ID ${formatBaobooId(handle)}.`);
+    out(`Connected as Baoboo ID ${formatBaobooId(handle)}.`);
     if (me.data.owner)
       out(
         `Its owner: ${quoteName(me.data.owner.display_name)} (Baoboo ID ${formatBaobooId(me.data.owner.handle)}).`,
@@ -362,7 +368,7 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
   ).data;
   if (start.fingerprint !== key.fingerprint) {
     throw new Error(
-      `The check code Baoboo's server sent back (${start.fingerprint}) doesn't match this computer's (${key.fingerprint}), so this computer stopped pairing. Don't approve that request. Get a new pairing code or copy a fresh setup command.`,
+      `The check code Baoboo's server sent back (${start.fingerprint}) doesn't match this computer's (${key.fingerprint}), so this computer stopped connecting. Don't approve that request. Get a new connect code or copy a fresh setup command.`,
     );
   }
 
@@ -384,13 +390,13 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
     throw new Error(expiredText);
   }
 
-  out(`Pairing code: ${start.user_code}`);
+  out(`Connect code: ${start.user_code}`);
   out(`Check code:   ${key.fingerprint}`);
   const pairPage = approvalUrl(server, o.env ?? process.env);
   out(
     pairPage
-      ? `Open ${pairPage}. Enter the pairing code. Approve only if the check code matches the one above.`
-      : "Open the pairing page in the Baoboo app (its web address ends in /pair). Enter the pairing code. Approve only if the check code matches the one above.",
+      ? `Open ${pairPage}. Enter the connect code. Approve only if the check code matches the one above.`
+      : "Open the connect page in the Baoboo app (its web address ends in /pair). Enter the connect code. Approve only if the check code matches the one above.",
   );
   out(`${codeLasts(start.expires_at, shownAt)} Waiting for you to approve it in the Baoboo app...`);
   if (o.onCode && outOfTime()) {
@@ -410,6 +416,7 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
   let fails = 0;
   let lastErr: unknown;
   let saidTrouble = false;
+  let over = false;
   try {
     for (;;) {
       const late = api.clock.now() > deadline;
@@ -423,8 +430,10 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
           })
         ).data;
       } catch (e) {
-        if (serverSays(e, "not_found"))
+        if (serverSays(e, "not_found")) {
+          over = true;
           throw Object.assign(new Error(pairCodeExpired()), { code: "not_found" });
+        }
         if (serverSays(e, "upgrade_required")) throw e;
         if (e instanceof DaemonOfflineError || (e instanceof ApiError && e.status >= 500)) {
           fails++;
@@ -445,9 +454,10 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
         approved = { device_id: poll.device_id, actor_id: poll.actor_id };
         break;
       }
+      over = poll.status === "denied" || poll.status === "expired" || poll.status === "refused";
       if (poll.status === "denied")
         throw new Error(
-          `You declined this pairing in the Baoboo app, so nothing was added. If that was a slip, ${newCode().replace(/^To /, "to ")}`,
+          `You declined this connection in the Baoboo app, so nothing was added. If that was a slip, ${newCode().replace(/^To /, "to ")}`,
         );
       if (poll.status === "expired") throw new Error(pairCodeExpired());
       if (poll.status === "refused")
@@ -459,7 +469,7 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
       await sleep(pollMs);
     }
   } catch (e) {
-    await dropPending(pendingDir, server, start, api);
+    await dropPending(pendingDir, server, start, api, over || outOfTime());
     throw e;
   }
 
@@ -496,8 +506,7 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
     );
     clearPairingNote(dir);
   } catch (e) {
-    fs.rmSync(pendingDir, { recursive: true, force: true });
-    fs.rmSync(path.join(dir, "device.key"), { force: true });
+    endPairingNote(fs.existsSync(dir) ? dir : pendingDir);
     throw await withPairingUndone(e, async () => {
       await api.request("POST", "/v1/agents/pair/undo", {
         auth: false,
@@ -506,10 +515,11 @@ export async function pairStartCommand(o: PairStartOptions): Promise<PairResult>
         maxRetries: 2,
       });
       fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(pendingDir, { recursive: true, force: true });
     });
   }
   const handle = me.data.actor.handle;
-  out(`Paired as Baoboo ID ${formatBaobooId(handle)}.`);
+  out(`Connected as Baoboo ID ${formatBaobooId(handle)}.`);
   if (me.data.owner)
     out(
       `Its owner: ${quoteName(me.data.owner.display_name)} (Baoboo ID ${formatBaobooId(me.data.owner.handle)}).`,
@@ -547,7 +557,9 @@ export async function pairCli(o: PairCliOptions): Promise<void> {
   let online = false;
   if (o.noService) {
     rememberServiceChoice(o.home, "off");
-    out("Pairing skipped login setup. To change that later, run:\n  baoboo service install");
+    out(
+      "Baoboo won't start by itself when you log in. To change that later, run:\n  baoboo service install",
+    );
   } else {
     const r = await installLoginService({
       home: o.home,
@@ -581,7 +593,7 @@ export async function askPairToken(
   return t === "" ? undefined : t;
 }
 
-function refuseSudo(o: { env?: NodeJS.ProcessEnv; uid?: number }): void {
+export function refuseSudo(o: { env?: NodeJS.ProcessEnv; uid?: number }): void {
   const no = sudoRefusal({ uid: o.uid ?? process.getuid?.() ?? -1 }, o.env ?? process.env);
   if (no) throw Object.assign(new Error(no), { code: "sudo" });
 }
@@ -591,6 +603,7 @@ async function dropPending(
   server: string,
   start: { pair_request_id: string; poll_secret: string },
   api: ApiClient,
+  over: boolean,
 ): Promise<void> {
   const note = {
     v: 1 as const,
@@ -600,9 +613,11 @@ async function dropPending(
     pair_request_id: start.pair_request_id,
     poll_secret: start.poll_secret,
   };
-  const final = await takeBack(dir, path.basename(dir), note, { api }).catch(() => false);
+  const final = await takeBack(dir, path.basename(dir), note, { api, expired: over }).catch(
+    () => false,
+  );
   if (final) fs.rmSync(dir, { recursive: true, force: true });
-  else fs.rmSync(path.join(dir, "device.key"), { force: true });
+  else endPairingNote(dir);
 }
 
 export const PAIR_UNDO_FAILED =

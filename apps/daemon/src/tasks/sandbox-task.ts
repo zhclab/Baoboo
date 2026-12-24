@@ -311,6 +311,7 @@ export const CODEX_TASK_BEARER = "BAOBOO_TASK_TOKEN";
 export interface Slot {
   handle?: RunHandle;
   cancelled?: string;
+  takenBack?: boolean;
   post?: AbortController;
 }
 

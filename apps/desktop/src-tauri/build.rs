@@ -5,6 +5,8 @@ const COMMANDS: &[&str] = &[
     "daemon_list_agents",
     "daemon_replace_older",
     "daemon_ack_update",
+    "daemon_stop_others",
+    "daemon_remove_ended",
     "daemon_start_pairing",
     "daemon_pause",
     "daemon_resume",

@@ -48,7 +48,7 @@ describe("serverSays", () => {
       (c) => c.id === "pairing",
     )!;
     expect(page).toMatchObject({ level: "warn" });
-    expect(page.title).toMatch(/could not confirm the pairing/);
+    expect(page.title).toMatch(/could not confirm the connection/);
     const real = (
       await run(
         errorFromResponse(

@@ -36,6 +36,6 @@ it("nothing set up: the first line is the next step, `baoboo setup`; no `baoboo 
   );
   const text = lines.join("\n");
   expect(text).not.toMatch(/baoboo pair/);
-  expect(text).not.toMatch(/Not paired/);
+  expect(text).not.toMatch(/Not (paired|connected)/);
   expect(text).not.toMatch(/\b(daemon|roster|wake|bind)\b/i);
 });

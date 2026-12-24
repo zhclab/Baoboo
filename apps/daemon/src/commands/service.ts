@@ -33,7 +33,7 @@ export interface PlistInput {
   extraEnv?: Array<[string, string]>;
 }
 
-export { INSTALL_FOLDERS, servicePath } from "../core/service-path.js";
+export { servicePath } from "../core/service-path.js";
 import { servicePath } from "../core/service-path.js";
 
 export const SERVICE_ENV = "BAOBOO_SERVICE";
@@ -478,7 +478,7 @@ export async function serviceCommand(o: {
       out(
         cur.kind === "ours"
           ? "Removed. Baoboo no longer starts at login."
-          : "It was not installed, and pairing will not set it up again. To set it up, run:\n  baoboo service install",
+          : "It was not installed, and connecting will not set it up again. To set it up, run:\n  baoboo service install",
       );
       return 0;
     }
@@ -501,6 +501,11 @@ const NO_SYSTEMD =
   "Once you are logged in normally, this turns on starting at login:\n  baoboo service install\n" +
   "Until then, keep your AI online by running this (in tmux or screen, or from your own service manager):\n  baoboo run";
 
+const systemdUsable = async (d: ServiceDeps, env: NodeJS.ProcessEnv): Promise<boolean> =>
+  !!d.systemctl &&
+  !!(d.env ?? env).XDG_RUNTIME_DIR &&
+  (await d.systemctl(["show-environment"])).code === 0;
+
 async function linuxService(
   o: {
     sub: string | undefined;
@@ -514,14 +519,9 @@ async function linuxService(
   env: NodeJS.ProcessEnv,
 ): Promise<number> {
   const ctl = d.systemctl;
-  const usable = async (): Promise<boolean> => {
-    if (!ctl) return false;
-    if (!(d.env ?? env).XDG_RUNTIME_DIR) return false;
-    return (await ctl(["show-environment"])).code === 0;
-  };
   switch (o.sub) {
     case "install": {
-      if (!(await usable())) {
+      if (!(await systemdUsable(d, env))) {
         out(NO_SYSTEMD);
         return 1;
       }
@@ -596,7 +596,7 @@ async function linuxService(
     }
     case "uninstall": {
       if (!o.removing) rememberServiceChoice(o.home, "off");
-      const file = (await usable())
+      const file = (await systemdUsable(d, env))
         ? await managerUnitPath(d, env)
         : unitPath(d.userHome, d.env ?? env);
       const cur = readServiceFile(file, "unit", labelOf(d));
@@ -607,13 +607,13 @@ async function linuxService(
         );
         return 1;
       }
-      if (ctl && (await usable())) await ctl(["disable", "--now", SYSTEMD_UNIT]);
+      if (ctl && (await systemdUsable(d, env))) await ctl(["disable", "--now", SYSTEMD_UNIT]);
       fs.rmSync(file, { force: true });
-      if (ctl && (await usable())) await ctl(["daemon-reload"]);
+      if (ctl && (await systemdUsable(d, env))) await ctl(["daemon-reload"]);
       out(
         cur.kind === "ours"
           ? "Removed. Baoboo no longer starts at login."
-          : "It was not installed, and pairing will not set it up again. To set it up, run:\n  baoboo service install",
+          : "It was not installed, and connecting will not set it up again. To set it up, run:\n  baoboo service install",
       );
       return 0;
     }
@@ -1214,7 +1214,7 @@ export function programStatus(
     case "no_linger":
       return {
         state: "no_linger",
-        line: "Starts only after you log in to this computer: after a restart nothing starts it until you do.",
+        line: "Starts when you log in, but stops when you log out, and after a restart it stays off until you log in again.",
         fix: "loginctl enable-linger $USER",
       };
     case "gave_up":
@@ -1323,6 +1323,7 @@ export const SERVICE_ONLINE: readonly LoginServiceResult[] = [
 export async function installLoginService(o: {
   home: string;
   out?: (l: string) => void;
+  notice?: (l: string) => void;
   deps?: ServiceDeps;
   env?: NodeJS.ProcessEnv;
   argv1?: string;
@@ -1342,17 +1343,24 @@ export async function installLoginService(o: {
     return reject("refused");
   }
   if (readServiceChoice(o.home) === "off") {
-    out("Pairing skipped login setup. To change that, run:\n  baoboo service install");
+    out(
+      "Baoboo won't start by itself when you log in. To change that, run:\n  baoboo service install",
+    );
     return reject("declined");
   }
   const self = o.argv1 ?? selfEntry(env) ?? "";
   const check = (): Promise<ServiceCheck> =>
     checkLoginService({ home: o.home, deps: d, env, self });
-  const say = (c: ServiceCheck): void => {
+  const notice = o.notice ?? out;
+  const say = (c: ServiceCheck, to: (l: string) => void = out): void => {
     const p = programStatus(c, undefined, d.platform);
-    out(p.fix ? `${p.line} To fix: ${p.fix}` : p.line);
+    to(p.fix ? `${p.line} To fix: ${p.fix}` : p.line);
   };
   const before = await check();
+  if (d.platform === "linux" && before.state === "absent" && !(await systemdUsable(d, env))) {
+    notice(NO_SYSTEMD);
+    return reject("unsupported");
+  }
   if (before.state === "starts" || before.state === "no_linger") {
     const r = await refreshServicePath({ deps: d, env, home: o.home, out });
     if (r === "failed") {
@@ -1364,7 +1372,7 @@ export async function installLoginService(o: {
         ? "Baoboo already starts in the background when you log in. It now also finds the programs this terminal finds (such as Claude Code)."
         : "Baoboo already starts in the background when you log in.",
     );
-    if (before.state === "no_linger") say(before);
+    if (before.state === "no_linger") say(before, notice);
     return r === "refreshed" ? "repaired" : "already";
   }
   switch (before.state) {
@@ -1412,7 +1420,7 @@ export async function installLoginService(o: {
         "Baoboo already starts in the background when you log in. Its background job serves all AIs on this computer.",
       );
     else out(SERVICE_CONSENT);
-    if (after.state === "no_linger") say(after);
+    if (after.state === "no_linger") say(after, notice);
     return before.state === "absent"
       ? "installed"
       : before.state === "old_one_ai"

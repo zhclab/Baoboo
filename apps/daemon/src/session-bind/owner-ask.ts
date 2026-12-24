@@ -41,11 +41,11 @@ export function ownerAskFallbackLine(why: string, hold?: string, wait?: OwnerCop
     if (hold === "preflight_running")
       return `Baoboo is still checking this computer for read-only copies, ${USUAL}`;
     if (hold === "version_unchecked" || hold === "host_version_unverified")
-      return `Baoboo hasn't checked this Claude Code version for read-only copies yet, ${USUAL} Run \`baoboo doctor\` to see more.`;
+      return `Baoboo hasn't checked this Claude Code version for read-only copies yet, ${USUAL} To see more, run:\n  baoboo doctor`;
     if (hold !== undefined && FOLDER_HOLDS.has(hold))
-      return `Baoboo can't read this project's folder for a read-only copy, ${USUAL} Run \`baoboo doctor\` to see why.`;
+      return `Baoboo can't read this project's folder for a read-only copy, ${USUAL} To see why, run:\n  baoboo doctor`;
   }
-  return `A read-only copy couldn't start this time, ${USUAL} Run \`baoboo doctor\` to see why.`;
+  return `A read-only copy couldn't start this time, ${USUAL} To see why, run:\n  baoboo doctor`;
 }
 
 export type OwnerAskStep =

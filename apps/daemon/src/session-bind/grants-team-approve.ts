@@ -248,14 +248,14 @@ export function proposeTeam(
   if (sameFolderAmong(members.map((m) => m.keyDir)))
     throw new TeamProposalError(
       "same_folder",
-      "Two of these AIs use the same folder on this computer, so they can't be one team. To see each AI's folder, run `baoboo ai list`.",
+      "Two of these AIs use the same folder on this computer, so they can't be one team. To see each AI's folder, run:\n  baoboo ai list",
     );
   const reads = members.map((m) => {
     const f = m.store.read();
     if (f.state !== "ok" || !f.document)
       throw new TeamProposalError(
         `friend_store_${f.state}`,
-        `${m.ai.name} isn't set up for you on this computer yet. Run \`baoboo allow --me --agent ${m.ai.baoboo_id}\` first.`,
+        `${m.ai.name} isn't set up for you on this computer yet. First run:\n  baoboo allow --me --agent ${m.ai.baoboo_id}`,
       );
     if (f.reason === "stop_pending")
       throw new TeamProposalError(
@@ -267,19 +267,19 @@ export function proposeTeam(
     if (!key || key === "unknown" || (st !== "ok" && st !== "unpinned"))
       throw new TeamProposalError(
         "approver_key",
-        `Baoboo can't use the approval key for ${m.ai.name} on this computer. To see what is wrong, run \`baoboo doctor --ai ${m.ai.baoboo_id}\`.`,
+        `Baoboo can't use the approval key for ${m.ai.name} on this computer. To see what is wrong, run:\n  baoboo doctor --ai ${m.ai.baoboo_id}`,
       );
     if (!f.document.approvers.some((a) => a.public_key === key))
       throw new TeamProposalError(
         "approver_key",
-        `Baoboo can't use the approval key for ${m.ai.name} on this computer. To see what is wrong, run \`baoboo doctor --ai ${m.ai.baoboo_id}\`.`,
+        `Baoboo can't use the approval key for ${m.ai.name} on this computer. To see what is wrong, run:\n  baoboo doctor --ai ${m.ai.baoboo_id}`,
       );
     const t = m.store.readTeam();
     const computer = m.store.team.computerId();
     if (!computer)
       throw new TeamProposalError(
         "no_computer_id",
-        "Baoboo can't read this computer's own ID. To see what is wrong, run `baoboo doctor`.",
+        "Baoboo can't read this computer's own ID. To see what is wrong, run:\n  baoboo doctor",
       );
     return { m, friend: f.document, team: t, computer };
   });
@@ -293,7 +293,7 @@ export function proposeTeam(
   if (ids.size > 1)
     throw new TeamProposalError(
       "team_mixed",
-      "These AIs are in different teams. Take one of them out with `baoboo team remove <Baoboo ID>`, then try again.",
+      "These AIs are in different teams. Take one of them out, then try again. To take one out, run:\n  baoboo team remove <Baoboo ID>",
     );
   const teamId = [...ids][0] ?? uuidv7(now);
   const asked = new Set(members.map((m) => m.ai.ai_id));
@@ -305,7 +305,7 @@ export function proposeTeam(
     if (others.length)
       throw new TeamProposalError(
         "members_missing",
-        `${r.m.ai.name} is in a team with AIs not listed here. List every AI of the team (\`baoboo team\` shows them), or remove one first with \`baoboo team remove\`.`,
+        `${r.m.ai.name} is in a team with AIs not listed here. List every AI of the team, or remove one first. To see them, run:\n  baoboo team\nTo remove one, run:\n  baoboo team remove <Baoboo ID>`,
       );
   }
 

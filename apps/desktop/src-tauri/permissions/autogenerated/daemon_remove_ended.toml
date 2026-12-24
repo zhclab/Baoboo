@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-daemon-remove-ended"
+description = "Enables the daemon_remove_ended command without any pre-configured scope."
+commands.allow = ["daemon_remove_ended"]
+
+[[permission]]
+identifier = "deny-daemon-remove-ended"
+description = "Denies the daemon_remove_ended command without any pre-configured scope."
+commands.deny = ["daemon_remove_ended"]

@@ -125,8 +125,8 @@ it.each([false, true])(
       expect(proofs).toEqual([{ kind: "refused", reason }]);
 
       const sh = fs.readFileSync(new URL("../packaging/install.sh", import.meta.url), "utf8");
-      const start = sh.indexOf("# BEGIN GENERATED INSTALL READINESS");
-      const end = sh.indexOf("# END GENERATED INSTALL READINESS");
+      const start = sh.indexOf("\nbounded() {");
+      const end = sh.indexOf('\nif [ ! -f "$BH/data-version.json" ]');
       expect(start).toBeGreaterThanOrEqual(0);
       expect(end).toBeGreaterThan(start);
       for (const [code, observation, version] of [

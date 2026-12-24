@@ -32,7 +32,7 @@ export function loadUserAdapters(cfg: Pick<Config, "adapters">): {
         const p = PRESETS.find((x) => x.name === base);
         if (!p)
           throw new Error(
-            `it builds on "${base}", a name Baoboo doesn't recognise; \`baoboo adapters list\` shows the names it knows`,
+            `it builds on "${base}", a name Baoboo doesn't recognise. To see the names it knows, run: baoboo adapters list`,
           );
         start = p as unknown as Record<string, unknown>;
       }

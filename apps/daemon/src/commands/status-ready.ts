@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
 import path from "node:path";
+import { ConfigStore } from "../core/config.js";
 import { observeLock } from "../core/lock.js";
 import { checkStartGate, type GateRole } from "../core/migrate/gate.js";
 import { connectRunner } from "../core/runner-sock.js";
@@ -23,6 +24,15 @@ export function readinessGuard(
 ): GuardObservation | undefined {
   const gate = checkStartGate({ home, role, lookOnly: true });
   return gate.ok ? undefined : { code: 7, reason: gate.refusal.reason, refusal: gate.refusal };
+}
+
+export function localPairingReport(home: string): "empty" | "configured" | "unknown" {
+  try {
+    if (!readinessGuard(home, "normal"))
+      return new ConfigStore(home).load().agents.length === 0 ? "empty" : "configured";
+  } catch {
+  }
+  return "unknown";
 }
 
 export async function observeReadiness(o: {

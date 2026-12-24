@@ -34,7 +34,7 @@ import {
   type RunnerConn,
 } from "./runner-sock.js";
 import { finalRevokeLine, flushPendingRevokes } from "./pending-revokes.js";
-import { finishInterrupted } from "./interrupted.js";
+import { finishInterrupted, stillThereLine } from "./interrupted.js";
 import { TEAM_FOR_RELEASE, TEAM_NOT_AVAILABLE, TEAM_OFF_CODE } from "../team/release-switch.js";
 import { SupervisorTeam } from "../team/supervisor-team.js";
 import { isTeamMessage, type ToEngine } from "../team/ipc.js";
@@ -336,6 +336,7 @@ export class Supervisor {
 
   private revokeTimer: NodeJS.Timeout | undefined;
   private revoking = false;
+  private readonly saidLeft = new Set<string>();
   private async retryRemovals(): Promise<void> {
     if (this.revoking || this.stopping) return;
     this.revoking = true;
@@ -348,6 +349,13 @@ export class Supervisor {
         this.out(
           `Finished removing ${formatBaobooId(h)} from this computer: its local data is gone.`,
         );
+      for (const x of fin.left)
+        if (!this.saidLeft.has(x.handle)) {
+          this.saidLeft.add(x.handle);
+          this.out(
+            stillThereLine(x.handle ? formatBaobooId(x.handle) : "an AI you removed", x.paths),
+          );
+        }
       const r = await flushPendingRevokes(this.o.home, {
         fetch: this.o.pendingRevokeFetch,
         clientName: `baoboo-daemon/${this.o.version}`,

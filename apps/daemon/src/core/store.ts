@@ -7,6 +7,7 @@ import { DELETED_USER_NAME, HANDLE_RE, type Conversation, type Message } from "@
 import type { EventFrame } from "./frames.js";
 import { STORE_USER_VERSION } from "./migrate/data-version.js";
 import { GATE_SENTENCES, GateRefusal } from "./migrate/gate.js";
+import { dropHeldOfChat, K_ORPHAN_CARDS, parseCardIds } from "../session-bind/held-erase.js";
 
 export interface StoredEvent {
   localId: number;
@@ -297,7 +298,7 @@ export class Store {
     this.checkpoint();
   }
 
-  private checkpoint(): void {
+  checkpoint(): void {
     if (this.file === ":memory:") return;
     try {
       this.db.pragma("wal_checkpoint(TRUNCATE)");
@@ -595,7 +596,13 @@ export class Store {
         .run(conversationId);
       this.dropConversationSession(conversationId);
       this.setKv(`${CHAT_LEFT_PREFIX}${conversationId}`, new Date().toISOString());
+      const cards = dropHeldOfChat(this.db, conversationId);
+      if (cards.length > 0) {
+        const open = parseCardIds(this.getKv(K_ORPHAN_CARDS));
+        this.setKv(K_ORPHAN_CARDS, JSON.stringify([...new Set([...open, ...cards])]));
+      }
     })();
+    this.checkpoint();
   }
   leftChats(): string[] {
     return this.kvKeysWithPrefix(CHAT_LEFT_PREFIX).map((k) => k.slice(CHAT_LEFT_PREFIX.length));

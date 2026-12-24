@@ -96,6 +96,10 @@ export const MeResponseSchema = z.object({
   device: DeviceBriefSchema.optional(),
   policy: MePolicySchema.optional(),
   slots: SlotsSchema.optional(),
+  session_ref: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   server_time: TimestampSchema,
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;

@@ -28,14 +28,24 @@ export function appEntryProblem(
   if (real(cmd.command) === real(execPath) && real(cmd.args[0] ?? "") === real(main))
     return undefined;
   if (chosen.command)
-    return "Baoboo couldn't use that program for its tools. Remove `--command`, then try again.";
+    return "Baoboo couldn't use that program for its tools. Remove --command, then try again.";
   if (chosen.env?.BAOBOO_BIN)
-    return "Baoboo couldn't use that program for its tools. Unset `BAOBOO_BIN`, then try again.";
+    return "Baoboo couldn't use that program for its tools. Unset BAOBOO_BIN, then try again.";
   return "Baoboo couldn't use the selected program and script for its tools. Open Baoboo's Mac setup page at heybaoboo.com and follow the install steps it shows.";
 }
 
 export function shellQuoted(p: string): string {
   return /^[A-Za-z0-9_./-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`;
+}
+
+export const WORK_FOLDERS_STAY =
+  "Your work folders (usually ~/Baoboo/Workspaces) stay until you delete them.";
+
+export function deleteDataCommand(execPath: string = process.execPath): string {
+  const app = appBundleOf(execPath);
+  if (!app) return "baoboo uninstall --delete-keys";
+  const main = path.join(app, "Contents/Resources/sidecar/main.mjs");
+  return `${shellQuoted(execPath)} ${shellQuoted(main)} uninstall --delete-keys`;
 }
 
 function firstOnPath(env: NodeJS.ProcessEnv): string | undefined {
@@ -52,7 +62,7 @@ function firstOnPath(env: NodeJS.ProcessEnv): string | undefined {
 }
 
 const COMMAND =
-  /(^|[\s`!(])baoboo (?=(?:setup|allow|share|stop-sharing|sharing|run|service|doctor|status|migrate|restore-data|update)\b)/g;
+  /(^|[\s`!(])baoboo (?=(?:setup|allow|share|stop-sharing|sharing|run|service|doctor|status|migrate|restore-data|update|ai|logout|uninstall)\b)/g;
 
 export function shownCommands(
   env: NodeJS.ProcessEnv,

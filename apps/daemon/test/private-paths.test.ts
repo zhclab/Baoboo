@@ -15,13 +15,11 @@ describe("owner paths hidden from friends", () => {
   it("rewrites the whole controlled home and a 3+ letter name in prose", () => {
     const real = os.userInfo();
     const fixtureHome = ["", "Users", "fixtureowner"].join("/");
-    const spy = vi
-      .spyOn(os, "userInfo")
-      .mockReturnValue({
-        ...real,
-        username: "fixtureowner",
-        homedir: fixtureHome,
-      });
+    const spy = vi.spyOn(os, "userInfo").mockReturnValue({
+      ...real,
+      username: "fixtureowner",
+      homedir: fixtureHome,
+    });
     try {
       const out = hidePrivatePaths(`${fixtureHome}/x and fixtureowner said hi`);
       expect(out).not.toContain("fixtureowner");
@@ -45,9 +43,7 @@ describe("owner paths hidden from friends", () => {
     }
   });
   it("leaves unrelated text alone", () => {
-    expect(hidePrivatePaths("plain text /tmp/a.txt")).toBe(
-      "plain text /tmp/a.txt",
-    );
+    expect(hidePrivatePaths("plain text /tmp/a.txt")).toBe("plain text /tmp/a.txt");
   });
   it("is applied to chat content only when hidePaths is set", () => {
     const body = { content: `error at ${home}/proj/a.ts` };

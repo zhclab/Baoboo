@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { make } from "../make-install-files.mjs";
 import { rawPublicKey } from "../../../apps/daemon/scripts/lib/release-sign.mjs";
-import { safeBake, safeEnv, standInDir } from "./host-safe.mjs";
+import { safeBake, safeEnv, standInDir, signStandIn } from "./host-safe.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = fs.readFileSync(path.join(here, "../install-macos.sh"), "utf8");
@@ -59,7 +59,7 @@ function fakeApp(dir, version, nodeBody) {
     mode: 0o755,
   });
   fs.writeFileSync(path.join(app, "Contents/Resources/sidecar/main.mjs"), "// stand-in\n");
-  return app;
+  return signStandIn(app);
 }
 function release(version, nodeBody) {
   const dir = fs.mkdtempSync(path.join(root, `src-${version}-`));
@@ -68,6 +68,7 @@ function release(version, nodeBody) {
     out,
     version,
     base: "http://127.0.0.1:1",
+    mode: "rehearsal",
     app: fakeApp(dir, version, nodeBody),
     arch: "universal",
     signingKey: key,
@@ -335,7 +336,7 @@ describe.skipIf(process.platform !== "darwin")("installer rerun and upgrade", ()
     const home = newHome();
     const up = upgradeWithLiveJob(home, { "never-ready": "" });
     expect(up.out).not.toMatch(/^Done\./m);
-    expect(up.out).toContain("data lock is held");
+    expect(up.out).toContain("Baoboo started but isn't answering.");
     expect(up.out).not.toContain("couldn't load");
     expect(recoveryLines(home, up.out)).toEqual([
       "  " + launcher(home) + " status --ready --expect 1.4.0",
@@ -360,7 +361,7 @@ describe.skipIf(process.platform !== "darwin")("installer rerun and upgrade", ()
     pids.push(Number(fs.readFileSync(pf, "utf8")));
     expect(again.out).toContain("already installed");
     expect(again.out).not.toMatch(/^Done\./m);
-    expect(again.out).toContain("data lock is held");
+    expect(again.out).toContain("Baoboo started but isn't answering.");
     expect(recoveryLines(home, again.out)).toEqual([
       "  " + launcher(home) + " status --ready --expect 1.4.0",
     ]);

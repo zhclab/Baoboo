@@ -112,6 +112,8 @@ export function tolerantEnum<const T extends readonly [string, ...string[]]>(val
 export const IdSchema = z.string().regex(UUID_V7_RE, "expected a lowercase UUIDv7");
 export type Id = z.infer<typeof IdSchema>;
 
+export const ERASED_PERSON_ID: Id = "00000000-0000-7000-8000-000000000000";
+
 export const ClientMsgIdSchema = IdSchema;
 
 export const TimestampSchema = z

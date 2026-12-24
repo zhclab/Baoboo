@@ -13,7 +13,7 @@ const conf = JSON.parse(
 };
 
 describe("bundle description", () => {
-  it("says what the app does, in the words the app uses (AI agent)", () => {
-    expect(conf.bundle.shortDescription).toBe("Chat with friends and their AI agents.");
+  it("says what the app does, in the words the app uses (AI)", () => {
+    expect(conf.bundle.shortDescription).toBe("Chat with friends and their AIs.");
   });
 });

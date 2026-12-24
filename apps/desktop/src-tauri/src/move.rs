@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-ALv2
 // Copyright 2026 ZHC Lab Scientific
 
-use crate::home;
+use crate::home::{self, rename_exclusive};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -178,56 +178,306 @@ fn marked_path(why: &str, mark: &str) -> String {
     why.strip_prefix(mark).and_then(|r| r.split('\u{1f}').next()).map(unesc_path).unwrap_or_default()
 }
 const REPLACE_MARK: &str = "\u{1f}cannot be replaced\u{1f}";
+const RESTORED_MARK: &str = "\u{1f}previous copy restored\u{1f}";
+const RESTORE_FAILED_MARK: &str = "\u{1f}previous copy not restored\u{1f}";
+const DEST_CHANGED_MARK: &str = "\u{1f}destination changed before replacement\u{1f}";
+const UNEXPECTED_MARK: &str = "\u{1f}unrecognized destination\u{1f}";
+const PREVIOUS_KEPT_MARK: &str = "\u{1f}new copy placed and previous copy kept\u{1f}";
+const PREVIOUS_CLEANUP_MARK: &str = "\u{1f}new copy placed and recovery folder remains\u{1f}";
+const POST_TRASH_CHANGED_MARK: &str = "\u{1f}the new app changed after retirement\u{1f}";
+const PREVIOUS_PREFIX: &str = ".Baoboo.app.previous-";
+
+#[cfg(unix)]
+fn is_same_entry(first: &std::fs::Metadata, second: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    (first.dev(), first.ino()) == (second.dev(), second.ino())
+}
+
+#[cfg(not(unix))]
+fn is_same_entry(_first: &std::fs::Metadata, _second: &std::fs::Metadata) -> bool {
+    false
+}
+
+struct CopyStage {
+    path: PathBuf,
+    directory: std::fs::File,
+    previous: bool,
+}
+
+impl CopyStage {
+    fn new(dir: &Path, previous: bool) -> std::io::Result<Self> {
+        let mut builder = tempfile::Builder::new();
+        builder.prefix(if previous {
+            PREVIOUS_PREFIX
+        } else {
+            ".Baoboo.app.partial-"
+        });
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        let path = builder.tempdir_in(dir)?.keep();
+        let directory = home::open_staging_directory(&path)?;
+        let stage = Self {
+            path,
+            directory,
+            previous,
+        };
+        stage.check()?;
+        Ok(stage)
+    }
+
+    fn check(&self) -> std::io::Result<()> {
+        let original = self.directory.metadata()?;
+        let current = std::fs::symlink_metadata(&self.path)?;
+        if current.is_dir() && is_same_entry(&original, &current) {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("the staging directory changed"))
+        }
+    }
+}
+
+impl CopyStage {
+    fn remove_empty(&self) -> std::io::Result<()> {
+        self.check()?;
+        std::fs::remove_dir(&self.path)
+    }
+
+    fn previous_name(&self) -> &str {
+        if self.check().is_ok() {
+            self.path
+                .file_name()
+                .and_then(OsStr::to_str)
+                .unwrap_or_default()
+        } else {
+            ""
+        }
+    }
+}
+
+impl Drop for CopyStage {
+    fn drop(&mut self) {
+        if self.previous {
+            let _ = self.remove_empty();
+        } else if self.check().is_ok() {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MoveRename {
+    SavePrevious,
+    Publish,
+    Restore,
+    ToTrash,
+}
+
+fn check_entry(path: &Path, expected: &std::fs::Metadata) -> std::io::Result<()> {
+    let actual = std::fs::symlink_metadata(path)?;
+    if is_same_entry(expected, &actual) {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("the app entry no longer matches"))
+    }
+}
+
+fn recognized_previous(app: &Path) -> bool {
+    let info = app.join("Contents/Info.plist");
+    std::fs::symlink_metadata(app.join("Contents")).is_ok_and(|m| m.is_dir())
+        && std::fs::symlink_metadata(&info).is_ok_and(|m| m.is_file())
+        && plist::Value::from_file(&info).is_ok_and(|plist| {
+            plist.as_dictionary()
+                .and_then(|info| info.get("CFBundleIdentifier"))
+                .and_then(plist::Value::as_string)
+                == Some(home::BUNDLE_ID)
+        })
+}
 
 pub fn copy_app_into(src: &Path, dir: &Path, home: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{WRITE_MARK}{}\u{1f}{e}", esc_path(dir)))?;
+    if !cfg!(target_os = "macos") {
+        return Err("Move to Applications is only available on macOS".to_string());
+    }
+    copy_app_into_with_rename(src, dir, home, |phase, from, to| match phase {
+        MoveRename::ToTrash => home::rename_retired_app(from, to),
+        _ => rename_exclusive(from, to),
+    })
+}
+
+fn copy_app_into_with_rename(
+    src: &Path,
+    dir: &Path,
+    home: &Path,
+    mut rename: impl FnMut(MoveRename, &Path, &Path) -> std::io::Result<()>,
+) -> Result<PathBuf, String> {
+    let written = |e| format!("{WRITE_MARK}{}\u{1f}{e}", esc_path(dir));
+    std::fs::create_dir_all(dir).map_err(written)?;
     let dest = dir.join(APP_NAME);
-    let partial = dir.join(format!(
-        ".{APP_NAME}.partial-{}-{}",
-        std::process::id(),
-        stamp()
-    ));
+    let stage = CopyStage::new(dir, false).map_err(written)?;
+    let partial = stage.path.join(APP_NAME);
     let r = (|| {
         run(
             "/usr/bin/ditto",
             &[OsStr::new("--noqtn"), src.as_os_str(), partial.as_os_str()],
         )?;
+        stage.check().map_err(|e| e.to_string())?;
         run(
             "/usr/bin/xattr",
-            &[
-                OsStr::new("-dr"),
-                OsStr::new(QUARANTINE),
-                partial.as_os_str(),
-            ],
+            &[OsStr::new("-dr"), OsStr::new(QUARANTINE), partial.as_os_str()],
         )?;
         if has_quarantine(&partial)? {
             return Err("the copy is still marked as downloaded".to_string());
         }
-        if std::fs::symlink_metadata(&dest).is_ok() {
-            bin(&dest, home).map_err(|e| match e {
-                BinError::NotYours => format!("{REPLACE_MARK}{}\u{1f}", esc_path(&dest)),
-                BinError::Other(m) => format!("{REPLACE_MARK}{}\u{1f}{m}", esc_path(&dest)),
-            })?;
+        let incoming = home::open_staging_directory(&partial).map_err(|e| e.to_string())?;
+        let prepared = incoming.metadata().map_err(|e| e.to_string())?;
+        let old = match std::fs::symlink_metadata(&dest) {
+            Ok(original) => {
+                if !original.is_dir() || !recognized_previous(&dest) {
+                    return Err(format!("{UNEXPECTED_MARK}{}\u{1f}", esc_path(&dest)));
+                }
+                let original_handle =
+                    home::open_staging_directory(&dest).map_err(|e| e.to_string())?;
+                let original_open = original_handle.metadata().map_err(|e| e.to_string())?;
+                if !is_same_entry(&original, &original_open) {
+                    return Err(format!(
+                        "{DEST_CHANGED_MARK}\u{1f}destination changed before saving"
+                    ));
+                }
+                let sibling = CopyStage::new(dir, true).map_err(written)?;
+                let saved = sibling.path.join(APP_NAME);
+                let save = sibling
+                    .check()
+                    .and_then(|()| check_entry(&dest, &original))
+                    .and_then(|()| rename(MoveRename::SavePrevious, &dest, &saved));
+                if let Err(e) = save {
+                    return Err(format!("{REPLACE_MARK}{}\u{1f}{e}", esc_path(&dest)));
+                }
+                let actual = sibling
+                    .check()
+                    .and_then(|()| std::fs::symlink_metadata(&saved))
+                    .map_err(|e| {
+                        format!("{DEST_CHANGED_MARK}{}\u{1f}{e}", sibling.previous_name())
+                    })?;
+                if !is_same_entry(&original, &actual) {
+                    let restore = sibling
+                        .check()
+                        .and_then(|()| check_entry(&saved, &actual))
+                        .and_then(|()| rename(MoveRename::Restore, &saved, &dest));
+                    let name = if restore.is_ok() && sibling.remove_empty().is_ok() {
+                        ""
+                    } else {
+                        sibling.previous_name()
+                    };
+                    return Err(format!(
+                        "{DEST_CHANGED_MARK}{name}\u{1f}replacement aborted; restore: {restore:?}"
+                    ));
+                }
+                Some((sibling, saved, original, original_handle))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.to_string()),
+        };
+        let publish = stage
+            .check()
+            .and_then(|()| check_entry(&partial, &prepared))
+            .and_then(|()| rename(MoveRename::Publish, &partial, &dest))
+            .and_then(|()| check_entry(&dest, &prepared));
+        let Some((sibling, saved, original, _original_handle)) = old else {
+            return publish.map_err(|e| e.to_string());
+        };
+        if let Err(publish_error) = publish {
+            let restore = sibling
+                .check()
+                .and_then(|()| check_entry(&saved, &original))
+                .and_then(|()| rename(MoveRename::Restore, &saved, &dest))
+                .and_then(|()| check_entry(&dest, &original));
+            return match restore {
+                Ok(()) => {
+                    let leftover = if sibling.remove_empty().is_ok() {
+                        ""
+                    } else {
+                        sibling.previous_name()
+                    };
+                    Err(format!("{RESTORED_MARK}{leftover}\u{1f}{publish_error}"))
+                }
+                Err(e) => Err(format!(
+                    "{RESTORE_FAILED_MARK}{}\u{1f}{publish_error}; restore: {e}",
+                    sibling.previous_name()
+                )),
+            };
         }
-        std::fs::rename(&partial, &dest).map_err(|e| e.to_string())
+        let trashed = trash_target(&dest, home);
+        let cleanup = sibling
+            .check()
+            .and_then(|()| check_entry(&saved, &original))
+            .and_then(|()| check_entry(&dest, &prepared))
+            .and_then(|()| rename(MoveRename::ToTrash, &saved, &trashed));
+        if let Err(e) = cleanup {
+            if check_entry(&dest, &prepared).is_err() {
+                return Err(format!(
+                    "{DEST_CHANGED_MARK}{}\u{1f}{e}",
+                    sibling.previous_name()
+                ));
+            }
+            return Err(format!(
+                "{PREVIOUS_KEPT_MARK}{}\u{1f}{e}",
+                sibling.previous_name()
+            ));
+        }
+        let remove = sibling.remove_empty();
+        if let Err(e) = check_entry(&dest, &prepared) {
+            return Err(format!("{POST_TRASH_CHANGED_MARK}{e}"));
+        }
+        remove.map_err(|e| {
+            format!(
+                "{PREVIOUS_CLEANUP_MARK}{}\u{1f}{e}",
+                sibling.previous_name()
+            )
+        })
     })();
-    if r.is_err() {
-        let _ = std::fs::remove_dir_all(&partial);
-    }
     r.map(|()| dest)
 }
 
-pub fn move_target(home: &Path) -> PathBuf {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MoveFolder {
+    System,
+    Home,
+}
+
+impl MoveFolder {
+    fn label(self) -> &'static str {
+        match self {
+            Self::System => "the system Applications folder",
+            Self::Home => "your home folder's Applications",
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct MoveTarget {
+    pub(crate) dir: PathBuf,
+    pub(crate) folder: MoveFolder,
+}
+
+pub(crate) fn move_target(home: &Path) -> MoveTarget {
     move_target_in(Path::new("/Applications"), home)
 }
 
-pub fn move_target_in(sys: &Path, home: &Path) -> PathBuf {
+fn move_target_in(sys: &Path, home: &Path) -> MoveTarget {
     let existing = sys.join(APP_NAME);
     let replaceable = std::fs::symlink_metadata(&existing).is_err() || writable(&existing);
     if writable(sys) && replaceable {
-        sys.to_path_buf()
+        MoveTarget {
+            dir: sys.to_path_buf(),
+            folder: MoveFolder::System,
+        }
     } else {
-        home.join("Applications")
+        MoveTarget {
+            dir: home.join("Applications"),
+            folder: MoveFolder::Home,
+        }
     }
 }
 
@@ -454,11 +704,30 @@ pub fn same_app(named: &str, app: &Path) -> bool {
         || matches!((std::fs::canonicalize(n), std::fs::canonicalize(app)), (Ok(a), Ok(b)) if a == b)
 }
 
-const LAUNCHER_NODE_LINE: &str = "NODE=\"$APP/Contents/MacOS/baoboo-node\"; MAIN=\"$APP/Contents/Resources/sidecar/main.mjs\"";
+const LAUNCHER_NODE_LINE: &str = r#"NODE="$APP/Contents/MacOS/baoboo-node"; MAIN="$APP/Contents/Resources/sidecar/main.mjs""#;
 const LAUNCHER_CHECK_LINE: &str = r#"[ -x "$NODE" ] && [ -f "$MAIN" ] || { echo "Baoboo is missing or incomplete at $APP. If it's still there, move it to the Trash. Sign in at heybaoboo.com and run the Mac install command shown there." >&2; exit 127; }"#;
+const LAUNCHER_CHECK_SIGNED_LINE: &str = r#"[ -L "$APP" ] || { [ -x "$NODE" ] && [ -f "$MAIN" ]; } || { echo "Baoboo is missing or incomplete at $APP. If it's still there, move it to the Trash. Sign in at heybaoboo.com and run the Mac install command shown there." >&2; exit 127; }"#;
+const LAUNCHER_VERIFY_LINE: &str = r#"[ ! -L "$APP" ] && /usr/bin/codesign --verify --deep --strict -R "$REQUIREMENT" "$APP" >/dev/null 2>&1 ||"#;
+const LAUNCHER_REFUSED_BEFORE_COPY_LINE: &str = r#"  { printf '%s\n' "Baoboo couldn't verify this app's Developer ID. It was not opened." >&2; exit 127; }"#;
+const LAUNCHER_REFUSED_LINE: &str = r#"  { printf '%s\n' "Baoboo couldn't verify this app's Developer ID. It was not opened. Sign in at heybaoboo.com and use the Mac install command shown on the Baoboo Add page." >&2; exit 127; }"#;
 const LAUNCHER_EXEC_LINE: &str = r#"exec /usr/bin/env $(env | sed -n 's/^\(NODE_[A-Za-z0-9_]*\)=.*/-u \1/p') -u BAOBOO_BIN BAOBOO_ENTRY="$MAIN" BAOBOO_LAUNCHER="$LAUNCHER" "$NODE" "$MAIN" "$@""#;
 
-fn launcher_app_line<'a>(file: &Path, t: &'a str) -> Option<&'a str> {
+pub(crate) fn installer_launcher_requirement(team: &str) -> Option<String> {
+    if team.len() != 10 || !team.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!(
+        r#"=identifier "{}" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "{team}""#,
+        home::BUNDLE_ID
+    ))
+}
+
+fn launcher_requirement(line: &str, authenticated: Option<&str>) -> bool {
+    let Some(word) = line.strip_prefix("REQUIREMENT=") else { return false };
+    authenticated.is_some_and(|requirement| word == sh_quoted(requirement))
+}
+
+fn launcher_app_line<'a>(file: &Path, t: &'a str, requirement: Option<&str>) -> Option<&'a str> {
     let mut lines = t.strip_suffix('\n')?.split('\n');
     if lines.next()? != "#!/bin/sh" || lines.next()? != LAUNCHER_MARK {
         return None;
@@ -470,53 +739,118 @@ fn launcher_app_line<'a>(file: &Path, t: &'a str) -> Option<&'a str> {
         || !Path::new(&app_path).is_absolute()
         || app != sh_quoted(&app_path)
         || launcher != sh_quoted(file.to_str()?)
-        || lines.next()? != LAUNCHER_NODE_LINE
-        || lines.next()? != LAUNCHER_CHECK_LINE
-        || lines.next()? != LAUNCHER_EXEC_LINE
-        || lines.next().is_some()
     {
+        return None;
+    }
+
+    let next = lines.next()?;
+    if next == LAUNCHER_NODE_LINE {
+        if lines.next()? != LAUNCHER_CHECK_LINE {
+            return None;
+        }
+    } else {
+        if !launcher_requirement(next, requirement) || lines.next()? != LAUNCHER_NODE_LINE {
+            return None;
+        }
+        let fixed = [lines.next()?, lines.next()?, lines.next()?];
+        if fixed != [LAUNCHER_CHECK_SIGNED_LINE, LAUNCHER_VERIFY_LINE, LAUNCHER_REFUSED_LINE]
+            && fixed != [LAUNCHER_VERIFY_LINE, LAUNCHER_REFUSED_BEFORE_COPY_LINE, LAUNCHER_CHECK_LINE]
+        {
+            return None;
+        }
+    }
+    if lines.next()? != LAUNCHER_EXEC_LINE || lines.next().is_some() {
         return None;
     }
     Some(app)
 }
 
-fn launcher_ambiguous(file: &Path, t: &str) -> bool {
+fn launcher_ambiguous(file: &Path, t: &str, requirement: Option<&str>) -> bool {
     let mut l = t.lines();
     l.next() == Some("#!/bin/sh")
         && l.next() == Some(LAUNCHER_MARK)
-        && launcher_app_line(file, t).is_none()
+        && launcher_app_line(file, t, requirement).is_none()
 }
 
-pub fn launcher_refusal(file: &Path) -> String {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LauncherRecovery {
+    Home(home::LauncherLocation),
+    CheckTimedOut,
+    AskForHelp,
+}
+
+#[cfg(unix)]
+fn owned_launcher_recovery(file: &Path) -> Option<LauncherRecovery> {
+    use std::os::unix::fs::MetadataExt;
+    if !file.is_absolute()
+        || !std::fs::symlink_metadata(file).is_ok_and(|m| m.is_file() && m.uid() == home::user_id())
+        || !std::fs::canonicalize(file).is_ok_and(|canonical| canonical == file)
+    {
+        return None;
+    }
+    home::LauncherLocation::from_suffix(file).map(LauncherRecovery::Home)
+}
+
+#[cfg(not(unix))]
+fn owned_launcher_recovery(_: &Path) -> Option<LauncherRecovery> {
+    None
+}
+
+pub fn keep_launcher_refused(recovery: LauncherRecovery) -> String {
+    let path = match recovery {
+        LauncherRecovery::Home(location) => location.display(),
+        LauncherRecovery::CheckTimedOut => return "That check took too long. Nothing was removed. Quit Baoboo, open it again, then choose Keep this one.".into(),
+        LauncherRecovery::AskForHelp => return "Baoboo couldn't verify which copy the Terminal command can safely start. Nothing was removed. Ask whoever manages this Mac for help before changing it.".into(),
+    };
     format!(
-        "{} has been edited, so Baoboo cannot tell which copy it starts. Nothing was removed. Delete that file or put it back as it was, then try again.",
-        file.display()
+        "Baoboo couldn't verify which copy the Terminal command at {path} can safely start. Nothing was removed. Move that file to the Trash, then quit Baoboo, open it again, and choose Keep this one. The Mac install command makes a new one."
     )
 }
 
-pub fn launcher_is_ambiguous(file: &Path) -> bool {
+fn launcher_uses_requirement(file: &Path) -> bool {
     std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_file())
-        && std::fs::read_to_string(file).is_ok_and(|t| launcher_ambiguous(file, &t))
+        && std::fs::read_to_string(file).is_ok_and(|t| {
+            let mut lines = t.lines();
+            lines.next() == Some("#!/bin/sh")
+                && lines.next() == Some(LAUNCHER_MARK)
+                && lines.nth(2).is_some_and(|line| line.starts_with("REQUIREMENT="))
+        })
 }
 
-pub fn launcher_inventory(file: &Path, other: &Path) -> Option<String> {
+pub fn launcher_is_ambiguous(file: &Path, requirement: Option<&str>) -> bool {
+    std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_file())
+        && std::fs::read_to_string(file).is_ok_and(|t| launcher_ambiguous(file, &t, requirement))
+}
+
+pub fn launcher_inventory(file: &Path, other: &Path, requirement: Option<&str>) -> Option<String> {
     if !std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_file()) {
         return None;
     }
     let t = std::fs::read_to_string(file).ok()?;
-    launcher_app_line(file, &t).is_some_and(|v| same_app(&sh_unquoted(v), other)).then_some(t)
+    launcher_app_line(file, &t, requirement)
+        .is_some_and(|v| same_app(&sh_unquoted(v), other))
+        .then_some(t)
 }
 
-pub fn launcher_names(file: &Path, other: &Path) -> bool {
-    launcher_inventory(file, other).is_some()
+#[cfg(test)]
+fn launcher_names(file: &Path, other: &Path, requirement: Option<&str>) -> bool {
+    launcher_inventory(file, other, requirement).is_some()
 }
 
-pub fn repoint_launcher(file: &Path, seen: &str, other: &Path, this: &Path) -> Result<(), String> {
+pub fn repoint_launcher(
+    file: &Path,
+    seen: &str,
+    other: &Path,
+    this: &Path,
+    requirement: Option<&str>,
+) -> Result<(), String> {
     if !std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_file()) {
         return Err(format!("{} changed while Baoboo was moving. Nothing was removed. Try again.", file.display()));
     }
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    if text != seen || !launcher_app_line(file, &text).is_some_and(|v| same_app(&sh_unquoted(v), other)) {
+    if text != seen
+        || !launcher_app_line(file, &text, requirement).is_some_and(|v| same_app(&sh_unquoted(v), other))
+    {
         return Err(format!("{} changed while Baoboo was moving. Nothing was removed. Try again.", file.display()));
     }
     let new = format!("APP={}", sh_quoted(&this.to_string_lossy()));
@@ -548,9 +882,14 @@ pub fn records_naming(dir: &Path, other: &Path) -> Vec<PathBuf> {
 pub fn repoint_record(file: &Path, other: &Path, this: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let new = format!("app={}", this.to_string_lossy());
+    let id = crate::update::folder_id(this).map(|i| format!("id={i}"));
     let moved: String = text
         .split('\n')
-        .map(|l| if l.strip_prefix("app=").is_some_and(|v| same_app(v, other)) { new.as_str() } else { l })
+        .map(|l| match (l.strip_prefix("app=").is_some_and(|v| same_app(v, other)), l.starts_with("id="), &id) {
+            (true, _, _) => new.as_str(),
+            (_, true, Some(id)) => id.as_str(),
+            _ => l,
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let Some(name) = this.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".app")) else {
@@ -575,6 +914,7 @@ fn tool_still_old(file: &Path) -> String {
 }
 
 pub trait KeepActions {
+    fn authenticated_launcher_requirement(&mut self, selected: &Path) -> Result<String, home::ProbeFailure>;
     fn runs_from(&mut self, app: &Path) -> bool;
     fn others_use(&mut self, app: &Path) -> bool;
     fn stop_background(&mut self) -> Result<(), StopError>;
@@ -605,6 +945,7 @@ pub enum KeepOutcome {
     StillWorking,
     NotReached,
     NotPointed(String),
+    LauncherRefused(LauncherRecovery),
     ToolsNotPointed(String),
     ToolsNeedInstall(String),
     NotBinned(String),
@@ -615,11 +956,27 @@ pub fn keep_this_one(k: &Keep, a: &mut impl KeepActions) -> KeepOutcome {
     let service_was_other = file_points_into(&k.service_plist, k.other);
     let login_was_other = file_points_into(&k.login_plist, k.other);
     let tools_were_other = k.tool_files.iter().any(|f| file_points_into(f, k.other));
-    if let Some(f) = k.launchers.iter().find(|f| launcher_is_ambiguous(f)) {
-        return KeepOutcome::NotPointed(launcher_refusal(f));
+    let checks_signing = k.launchers.iter().any(|file| launcher_uses_requirement(file));
+    let authenticated = if checks_signing {
+        a.authenticated_launcher_requirement(k.this)
+    } else {
+        Err(home::ProbeFailure::Unverified)
+    };
+    if authenticated == Err(home::ProbeFailure::ChildDeadline) {
+        return KeepOutcome::LauncherRefused(LauncherRecovery::CheckTimedOut);
     }
-    let launchers: Vec<(&PathBuf, String)> =
-        k.launchers.iter().filter_map(|f| launcher_inventory(f, k.other).map(|t| (f, t))).collect();
+    let requirement = authenticated.as_deref().ok();
+    if let Some(f) = k.launchers.iter().find(|f| launcher_is_ambiguous(f, requirement)) {
+        let recovery = if !checks_signing || requirement.is_some() {
+            owned_launcher_recovery(f).unwrap_or(LauncherRecovery::AskForHelp)
+        } else {
+            LauncherRecovery::AskForHelp
+        };
+        return KeepOutcome::LauncherRefused(recovery);
+    }
+    let launchers: Vec<(&PathBuf, String)> = k.launchers.iter()
+        .filter_map(|f| launcher_inventory(f, k.other, requirement).map(|t| (f, t)))
+        .collect();
     let records = records_naming(&k.record_dir, k.other);
     if a.runs_from(k.other) {
         match a.stop_background() {
@@ -648,7 +1005,7 @@ pub fn keep_this_one(k: &Keep, a: &mut impl KeepActions) -> KeepOutcome {
         }
     }
     for (f, seen) in launchers {
-        if let Err(e) = repoint_launcher(f, &seen, k.other, k.this) {
+        if let Err(e) = repoint_launcher(f, &seen, k.other, k.this, requirement) {
             problems.push(e);
         }
     }
@@ -703,27 +1060,82 @@ pub fn plain_reason(e: &str) -> &'static str {
     }
 }
 
-pub fn move_failed(why: &str, from_disk_image: bool) -> String {
+pub(crate) fn move_failed(why: &str, folder: MoveFolder) -> String {
+    let place = folder.label();
+    let recovery = |mark| {
+        let name = marked_path(why, mark);
+        if name.is_empty() {
+            format!(
+                "Check {place} in Finder for a hidden Baoboo recovery folder (press Command-Shift-period to show hidden folders)."
+            )
+        } else {
+            format!(
+                "Look for {name} in {place} in Finder (press Command-Shift-period to show hidden folders)."
+            )
+        }
+    };
+    if why.starts_with(UNEXPECTED_MARK) {
+        return format!(
+            "Baoboo didn't replace the item in {place} because it isn't a recognized Baoboo app. That item was left in place. Ask whoever manages this Mac for help."
+        );
+    }
+    if why.starts_with(DEST_CHANGED_MARK) {
+        return format!(
+            "Baoboo stopped the copy because the app in {place} changed. {} Don't replace any copy already in that folder.",
+            recovery(DEST_CHANGED_MARK)
+        );
+    }
+    if why.starts_with(RESTORED_MARK) {
+        let note = if marked_path(why, RESTORED_MARK).is_empty() {
+            String::new()
+        } else {
+            format!(" {}", recovery(RESTORED_MARK))
+        };
+        return format!(
+            "Baoboo couldn't finish the copy. The previous copy is back in {place}, and you can open it there.{note}"
+        );
+    }
+    if why.starts_with(RESTORE_FAILED_MARK) {
+        return format!(
+            "Baoboo couldn't finish the copy or put the previous copy back. {} Don't replace any copy already in that folder. Ask whoever manages this Mac for help if you need it.",
+            recovery(RESTORE_FAILED_MARK)
+        );
+    }
+    if why.starts_with(PREVIOUS_KEPT_MARK) {
+        return format!(
+            "The new Baoboo is in {place}; you can open it there. Baoboo couldn't move the previous copy to the Trash. {}",
+            recovery(PREVIOUS_KEPT_MARK)
+        );
+    }
+    if why.starts_with(POST_TRASH_CHANGED_MARK) {
+        return format!(
+            "Baoboo didn't reopen because the app in {place} changed again. The previous copy had already been moved to the Trash. Don't replace any app in that folder; ask whoever manages this Mac for help."
+        );
+    }
+    if why.starts_with(PREVIOUS_CLEANUP_MARK) {
+        return format!(
+            "The new Baoboo is in {place}; you can open it there. Baoboo moved the previous copy to the Trash but couldn't remove its temporary folder. {}",
+            recovery(PREVIOUS_CLEANUP_MARK)
+        );
+    }
     match plain_reason(why) {
-        "there is not enough free space" => {
-            "There isn't enough room to copy Baoboo. Free some space, then open Baoboo again and choose Move to Applications.".to_string()
-        }
-        "the copy already in Applications could not be replaced" => {
-            let path = marked_path(why, REPLACE_MARK);
-            format!("Baoboo couldn't move {path} to the Trash. Move that copy out of Applications in Finder. If you can't move it, ask whoever manages this Mac for help. Once it's moved, reopen the copy you started from and choose Move to Applications.")
-        }
-        "Baoboo was not allowed to change that folder" => {
-            let folder = marked_path(why, WRITE_MARK);
-            format!("Baoboo couldn't write to {folder}. Ask whoever manages this Mac to help move Baoboo there.")
-        }
-        _ => {
-            let _ = from_disk_image;
-            "Baoboo couldn't finish the copy. Open it again to try Move to Applications, or move it in Finder.".to_string()
-        }
+        "there is not enough free space" => format!(
+            "There isn't enough room to copy Baoboo to {place}. Free some space, then open Baoboo again and choose Move to Applications."
+        ),
+        "the copy already in Applications could not be replaced" => format!(
+            "Baoboo couldn't set the previous copy in {place} aside. Move that copy out of that folder in Finder. If you can't move it, ask whoever manages this Mac for help. Once it's moved, reopen the copy you started from and choose Move to Applications."
+        ),
+        "Baoboo was not allowed to change that folder" => format!(
+            "Baoboo couldn't write to {place}. Ask whoever manages this Mac to help move Baoboo there."
+        ),
+        _ => format!(
+            "Baoboo couldn't finish copying to {place}. Open it again to try Move to Applications, or move it there in Finder."
+        ),
     }
 }
-pub fn copied_not_reopened(dest: &Path) -> String {
-    format!("Baoboo was copied to {}. Open it there.", folder(dest))
+
+pub(crate) fn copied_not_reopened(folder: MoveFolder) -> String {
+    format!("Baoboo was copied to {}. Open it there.", folder.label())
 }
 pub const TWICE_TITLE: &str = "Baoboo is installed twice";
 pub fn twice_message(this: &Path, other: &Path) -> String {
@@ -886,6 +1298,8 @@ mod tests {
     #[test]
     fn the_copy_has_no_quarantine_and_replaces_an_old_one() {
         let dir = home::guard::temp_dir("dista-move");
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
         let src = dir.join("dmg/Baoboo.app");
         quarantined_app(&src);
         assert!(
@@ -894,8 +1308,9 @@ mod tests {
         );
         let home = dir.join("home");
         let apps = dir.join("Applications");
-        std::fs::create_dir_all(apps.join("Baoboo.app/Contents")).unwrap();
+        plain_app(&apps.join(APP_NAME));
         std::fs::write(apps.join("Baoboo.app/Contents/old"), b"old").unwrap();
+        std::fs::create_dir_all(home.join(".Trash")).unwrap();
         let dest = copy_app_into(&src, &apps, &home).unwrap();
         assert_eq!(dest, apps.join(APP_NAME));
         assert!(!has_quarantine(&dest).unwrap(), "no quarantine on the copy");
@@ -924,6 +1339,532 @@ mod tests {
         assert_eq!(std::fs::read_dir(&apps).unwrap().count(), 1);
         assert!(writable(&apps));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn publication_rollback_fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
+        let root = home::guard::owned_temp_dir("dista-rollback-");
+        let fixture = root.path().canonicalize().unwrap();
+        let src = fixture.join("image/Baoboo.app");
+        let apps = fixture.join("Applications");
+        let home = fixture.join("home");
+        quarantined_app(&src);
+        (root, src, apps, home)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn publication_rollback_retained(apps: &Path) -> PathBuf {
+        let left = std::fs::read_dir(apps)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(PREVIOUS_PREFIX)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(left.len(), 1);
+        let retained = left[0].join(APP_NAME);
+        assert_eq!(
+            std::fs::read(retained.join("Contents/old")).unwrap(),
+            b"previous"
+        );
+        retained
+    }
+
+    #[cfg(target_os = "macos")]
+    fn publication_rollback_make_old(apps: &Path) -> std::fs::Metadata {
+        let old = apps.join(APP_NAME);
+        plain_app(&old);
+        std::fs::write(old.join("Contents/old"), b"previous").unwrap();
+        std::fs::symlink_metadata(old).unwrap()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn publication_rollback_assert_only_dest(apps: &Path) {
+        let left = std::fs::read_dir(apps)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        assert_eq!(left, [std::ffi::OsString::from(APP_NAME)]);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_restores_exact_old_bundle_after_final_failure() {
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let dest = apps.join(APP_NAME);
+        let mut calls = 0;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            if phase == MoveRename::SavePrevious {
+                assert!(!home.join(".Trash").exists());
+                return rename_exclusive(from, to);
+            }
+            assert_ne!(phase, MoveRename::ToTrash);
+            calls += 1;
+            assert_eq!(to, dest);
+            if phase == MoveRename::Publish {
+                assert!(from.join("Contents/MacOS/baoboo-desktop").is_file());
+                assert_eq!(
+                    std::fs::symlink_metadata(to).unwrap_err().kind(),
+                    std::io::ErrorKind::NotFound
+                );
+                assert!(is_same_entry(
+                    &original,
+                    &std::fs::symlink_metadata(publication_rollback_retained(&apps)).unwrap()
+                ));
+                return Err(std::io::Error::other("injected final publication failure"));
+            }
+            rename_exclusive(from, to)
+        })
+        .unwrap_err();
+        assert_eq!(calls, 2);
+        assert!(error.starts_with(RESTORED_MARK));
+        assert!(error.contains("injected final publication failure"));
+        assert!(move_failed(&error, MoveFolder::System).contains("previous copy is back"));
+        assert_eq!(std::fs::read(dest.join("Contents/old")).unwrap(), b"previous");
+        assert!(is_same_entry(&original, &std::fs::symlink_metadata(&dest).unwrap()));
+        assert!(!home.join(".Trash").exists());
+        assert!(has_quarantine(&src).unwrap(), "the source is unchanged");
+        publication_rollback_assert_only_dest(&apps);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_never_overwrites_a_new_empty_directory_or_dangling_link() {
+        use std::os::unix::fs::symlink;
+        for empty_dir in [true, false] {
+            let (root, src, apps, home) = publication_rollback_fixture();
+            let original = publication_rollback_make_old(&apps);
+            let dest = apps.join(APP_NAME);
+            let link_target = root.path().join("missing-target");
+            let mut incoming = None;
+            let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+                if phase == MoveRename::SavePrevious {
+                    assert!(!home.join(".Trash").exists());
+                    return rename_exclusive(from, to);
+                }
+                assert_ne!(phase, MoveRename::ToTrash);
+                if phase == MoveRename::Publish {
+                    assert!(from.join("Contents/MacOS/baoboo-desktop").is_file());
+                    if empty_dir {
+                        std::fs::create_dir(to).unwrap();
+                    } else {
+                        symlink(&link_target, to).unwrap();
+                    }
+                    incoming = Some(std::fs::symlink_metadata(to).unwrap());
+                }
+                let result = rename_exclusive(from, to);
+                assert_eq!(result.as_ref().unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
+                result
+            })
+            .unwrap_err();
+            assert!(error.starts_with(RESTORE_FAILED_MARK));
+            let dest_metadata = std::fs::symlink_metadata(&dest).unwrap();
+            assert!(is_same_entry(&incoming.unwrap(), &dest_metadata));
+            if empty_dir {
+                assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 0);
+            } else {
+                assert_eq!(std::fs::read_link(&dest).unwrap(), link_target);
+                assert!(!link_target.exists());
+            }
+            let retained = publication_rollback_retained(&apps);
+            assert!(is_same_entry(&original, &std::fs::symlink_metadata(&retained).unwrap()));
+            let guidance = move_failed(&error, MoveFolder::System);
+            assert!(
+                guidance.contains(
+                    retained
+                        .parent()
+                        .unwrap()
+                        .file_name()
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                )
+            );
+            assert!(!guidance.contains(root.path().to_str().unwrap()));
+            assert!(!guidance.contains("os error"));
+            assert!(!home.join(".Trash").exists());
+            assert_eq!(
+                std::fs::read_dir(&apps).unwrap().count(),
+                2,
+                "only the incoming and saved copy"
+            );
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_keeps_old_beside_apps_when_restore_itself_fails() {
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let mut calls = 0;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            if phase == MoveRename::SavePrevious {
+                assert!(!home.join(".Trash").exists());
+                return rename_exclusive(from, to);
+            }
+            assert_ne!(phase, MoveRename::ToTrash);
+            calls += 1;
+            assert_eq!(std::fs::symlink_metadata(to).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+            let diagnostic = if phase == MoveRename::Publish { "synthetic publish error" } else { "synthetic restore error" };
+            Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, diagnostic))
+        })
+        .unwrap_err();
+        assert_eq!(calls, 2);
+        assert!(error.starts_with(RESTORE_FAILED_MARK));
+        assert!(error.contains("synthetic publish error"));
+        assert!(error.contains("synthetic restore error"));
+        let kept = publication_rollback_retained(&apps);
+        assert!(is_same_entry(
+            &original,
+            &std::fs::symlink_metadata(&kept).unwrap()
+        ));
+        assert_eq!(
+            std::fs::read_dir(&apps).unwrap().count(),
+            1,
+            "only the recovery folder"
+        );
+        assert!(!apps.join(APP_NAME).exists());
+        assert!(!home.join(".Trash").exists());
+        let guidance = move_failed(&error, MoveFolder::Home);
+        assert!(
+            guidance.contains(
+                kept.parent()
+                    .unwrap()
+                    .file_name()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+            )
+        );
+        assert!(!guidance.contains("synthetic"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_no_old_copy_keeps_normal_success_and_failure() {
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let mut calls = 0;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, _, _| {
+            assert_eq!(phase, MoveRename::Publish);
+            calls += 1;
+            Err(std::io::Error::other("injected final publication failure"))
+        })
+        .unwrap_err();
+        assert_eq!(calls, 1, "no prior copy means no rollback");
+        assert_eq!(error, "injected final publication failure");
+        assert_eq!(std::fs::read_dir(&apps).unwrap().count(), 0);
+        assert!(!home.join(".Trash").exists());
+        assert_eq!(copy_app_into(&src, &apps, &home).unwrap(), apps.join(APP_NAME));
+        assert!(!home.join(".Trash").exists());
+        publication_rollback_assert_only_dest(&apps);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_never_publishes_after_the_previous_entry_is_substituted() {
+        let (root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let original_outside = root.path().join("original-outside");
+        let dest = apps.join(APP_NAME);
+        let mut competing_identity = None;
+        let mut restores = 0;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            match phase {
+                MoveRename::SavePrevious => {
+                    assert_eq!(from, dest);
+                    rename_exclusive(from, &original_outside).unwrap();
+                    std::fs::create_dir(from).unwrap();
+                    std::fs::write(from.join("bystander"), b"untouched").unwrap();
+                    competing_identity = Some(std::fs::symlink_metadata(from).unwrap());
+                }
+                MoveRename::Publish => panic!("do not publish after moving an unexpected entry"),
+                MoveRename::ToTrash => panic!("do not trash an unexpected entry"),
+                MoveRename::Restore => restores += 1,
+            }
+            rename_exclusive(from, to)
+        })
+        .unwrap_err();
+        assert_eq!(restores, 1);
+        assert!(error.starts_with(DEST_CHANGED_MARK));
+        assert!(
+            move_failed(&error, MoveFolder::System)
+                .contains("because the app in the system Applications folder changed")
+        );
+        assert_eq!(std::fs::read(dest.join("bystander")).unwrap(), b"untouched");
+        assert!(is_same_entry(&competing_identity.unwrap(), &std::fs::symlink_metadata(&dest).unwrap()));
+        assert!(is_same_entry(&original, &std::fs::symlink_metadata(&original_outside).unwrap()));
+        assert!(original_outside.join("Contents/old").is_file());
+        assert!(!home.join(".Trash").exists());
+        publication_rollback_assert_only_dest(&apps);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_does_not_clean_up_a_substituted_staging_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let (root, src, apps, home) = publication_rollback_fixture();
+        let displaced = root.path().join("displaced-staging");
+        let mut competing_path = None;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, _| {
+            assert_eq!(phase, MoveRename::Publish);
+            let stage = from.parent().unwrap();
+            assert_eq!(stage.parent().unwrap(), apps);
+            assert_eq!(std::fs::metadata(stage).unwrap().permissions().mode() & 0o777, 0o700);
+            rename_exclusive(stage, &displaced).unwrap();
+            std::fs::create_dir(stage).unwrap();
+            std::fs::write(stage.join("bystander"), b"untouched").unwrap();
+            competing_path = Some(stage.to_path_buf());
+            Err(std::io::Error::other("injected staging substitution"))
+        })
+        .unwrap_err();
+        let bystander = competing_path.unwrap();
+        assert_eq!(std::fs::read(bystander.join("bystander")).unwrap(), b"untouched");
+        assert!(displaced.join("Baoboo.app/Contents/MacOS/baoboo-desktop").is_file());
+        assert!(!apps.join(APP_NAME).exists());
+        assert!(!home.join(".Trash").exists());
+        assert_eq!(error, "injected staging substitution");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_only_attempts_trash_after_publishing_the_new_app() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let dest = apps.join(APP_NAME);
+        let mut incoming = None;
+        let mut phases = Vec::new();
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            phases.push(phase);
+            match phase {
+                MoveRename::SavePrevious => {
+                    let folder = to.parent().unwrap();
+                    assert_eq!(folder.parent().unwrap(), apps);
+                    assert_eq!(
+                        std::fs::metadata(folder).unwrap().permissions().mode() & 0o777,
+                        0o700
+                    );
+                    assert!(!home.join(".Trash").exists());
+                }
+                MoveRename::Publish => {
+                    incoming = Some(std::fs::symlink_metadata(from).unwrap());
+                    assert!(!home.join(".Trash").exists());
+                }
+                MoveRename::ToTrash => {
+                    assert!(is_same_entry(
+                        incoming.as_ref().unwrap(),
+                        &std::fs::symlink_metadata(&dest).unwrap()
+                    ));
+                    assert!(is_same_entry(
+                        &original,
+                        &std::fs::symlink_metadata(from).unwrap()
+                    ));
+                    assert_eq!(to.parent().unwrap(), home.join(".Trash"));
+                    assert!(!home.join(".Trash").exists());
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::PermissionDenied,
+                        "fixture Trash unavailable",
+                    ));
+                }
+                MoveRename::Restore => panic!("no rollback after verified publication"),
+            }
+            rename_exclusive(from, to)
+        })
+        .unwrap_err();
+        assert_eq!(
+            phases,
+            [
+                MoveRename::SavePrevious,
+                MoveRename::Publish,
+                MoveRename::ToTrash
+            ]
+        );
+        assert!(error.starts_with(PREVIOUS_KEPT_MARK));
+        let saved = publication_rollback_retained(&apps);
+        assert!(is_same_entry(
+            &original,
+            &std::fs::symlink_metadata(&saved).unwrap()
+        ));
+        assert!(is_same_entry(
+            &incoming.unwrap(),
+            &std::fs::symlink_metadata(&dest).unwrap()
+        ));
+        let guidance = move_failed(&error, MoveFolder::Home);
+        assert!(
+            guidance.contains(
+                saved
+                    .parent()
+                    .unwrap()
+                    .file_name()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+            )
+        );
+        assert!(guidance.contains("The new Baoboo is in your home folder's Applications"));
+        assert!(!guidance.contains("fixture Trash unavailable"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_keeps_old_sibling_if_published_identity_changed() {
+        let (root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let dest = apps.join(APP_NAME);
+        let displaced = root.path().join("new copy set aside");
+        let mut phases = Vec::new();
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            phases.push(phase);
+            if phase == MoveRename::ToTrash {
+                panic!("unverified final app cannot retire the old one")
+            }
+            if phase == MoveRename::Publish {
+                rename_exclusive(from, to)?;
+                rename_exclusive(to, &displaced)?;
+                std::fs::create_dir(to)?;
+                std::fs::write(to.join("untouched"), b"unrelated")?;
+                return Ok(());
+            }
+            rename_exclusive(from, to)
+        })
+        .unwrap_err();
+        assert_eq!(
+            phases,
+            [
+                MoveRename::SavePrevious,
+                MoveRename::Publish,
+                MoveRename::Restore
+            ]
+        );
+        assert!(error.starts_with(RESTORE_FAILED_MARK));
+        assert_eq!(std::fs::read(dest.join("untouched")).unwrap(), b"unrelated");
+        assert!(displaced.join("Contents/MacOS/baoboo-desktop").is_file());
+        let saved = publication_rollback_retained(&apps);
+        assert!(is_same_entry(
+            &original,
+            &std::fs::symlink_metadata(saved).unwrap()
+        ));
+        assert!(!home.join(".Trash").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_leaves_unrecognized_destination_in_place() {
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let dest = apps.join(APP_NAME);
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("not an app"), b"original").unwrap();
+        let original = std::fs::symlink_metadata(&dest).unwrap();
+        let error = copy_app_into_with_rename(&src, &apps, &home, |_, _, _| {
+            panic!("an unrecognized destination must not be moved")
+        })
+        .unwrap_err();
+        assert!(error.starts_with(UNEXPECTED_MARK));
+        assert!(is_same_entry(
+            &original,
+            &std::fs::symlink_metadata(&dest).unwrap()
+        ));
+        assert_eq!(std::fs::read(dest.join("not an app")).unwrap(), b"original");
+        plain_app(&dest);
+        std::fs::write(
+            dest.join("Contents/Info.plist"),
+            format!(
+                "<plist><dict><key>CFBundleIdentifier</key><string>test.unrelated</string><key>CFBundleName</key><string>{}</string></dict></plist>",
+                home::BUNDLE_ID
+            ),
+        )
+        .unwrap();
+        let wrong_id = copy_app_into_with_rename(&src, &apps, &home, |_, _, _| {
+            panic!("a different bundle identifier is not ours")
+        })
+        .unwrap_err();
+        assert!(wrong_id.starts_with(UNEXPECTED_MARK));
+        publication_rollback_assert_only_dest(&apps);
+        assert!(!home.join(".Trash").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_never_removes_unexpected_recovery_contents_after_cleanup() {
+        let (_root, src, apps, home) = publication_rollback_fixture();
+        let old = publication_rollback_make_old(&apps);
+        std::fs::create_dir_all(home.join(".Trash")).unwrap();
+        let mut leftover = None;
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            if phase == MoveRename::ToTrash {
+                let name = from.parent().unwrap().join("unrelated");
+                std::fs::write(&name, b"kept")?;
+                leftover = Some(name);
+            }
+            rename_exclusive(from, to)
+        })
+        .unwrap_err();
+        assert!(error.starts_with(PREVIOUS_CLEANUP_MARK));
+        assert_eq!(std::fs::read(leftover.unwrap()).unwrap(), b"kept");
+        assert!(apps.join(APP_NAME).is_dir());
+        let retired = std::fs::read_dir(home.join(".Trash"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert!(is_same_entry(
+            &old,
+            &std::fs::symlink_metadata(retired).unwrap()
+        ));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_does_not_report_an_unverified_app_after_retirement() {
+        let (root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        std::fs::create_dir_all(home.join(".Trash")).unwrap();
+        let dest = apps.join(APP_NAME);
+        let error = copy_app_into_with_rename(&src, &apps, &home, |phase, from, to| {
+            rename_exclusive(from, to)?;
+            if phase == MoveRename::ToTrash {
+                rename_exclusive(&dest, &root.path().join("new app displaced"))?;
+                std::fs::create_dir(&dest)?;
+                std::fs::write(dest.join("untouched"), b"unrelated")?;
+            }
+            Ok(())
+        })
+        .unwrap_err();
+        assert!(error.starts_with(POST_TRASH_CHANGED_MARK));
+        assert_eq!(std::fs::read(dest.join("untouched")).unwrap(), b"unrelated");
+        let retired = std::fs::read_dir(home.join(".Trash"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert!(is_same_entry(&original, &std::fs::symlink_metadata(retired).unwrap()));
+        publication_rollback_assert_only_dest(&apps);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn publication_rollback_keeps_old_sibling_when_trash_directory_is_a_symlink() {
+        use std::os::unix::fs::symlink;
+        let (root, src, apps, home) = publication_rollback_fixture();
+        let original = publication_rollback_make_old(&apps);
+        let redirected = root.path().join("unrelated fixture directory");
+        std::fs::create_dir(&redirected).unwrap();
+        std::fs::create_dir(&home).unwrap();
+        symlink(&redirected, home.join(".Trash")).unwrap();
+
+        let error = copy_app_into(&src, &apps, &home).unwrap_err();
+        assert!(error.starts_with(PREVIOUS_KEPT_MARK));
+        assert!(apps.join(APP_NAME).join("Contents/MacOS/baoboo-desktop").is_file());
+        let saved = publication_rollback_retained(&apps);
+        assert!(is_same_entry(&original, &std::fs::symlink_metadata(saved).unwrap()));
+        assert_eq!(std::fs::read_dir(&redirected).unwrap().count(), 0);
     }
 
     fn plain_app(at: &Path) {
@@ -964,15 +1905,23 @@ mod tests {
         let home = dir.join("home");
         let sys = dir.join("Applications");
         std::fs::create_dir_all(&sys).unwrap();
-        assert_eq!(move_target_in(&sys, &home), sys);
+        let system = MoveTarget {
+            dir: sys.clone(),
+            folder: MoveFolder::System,
+        };
+        let fallback = MoveTarget {
+            dir: home.join("Applications"),
+            folder: MoveFolder::Home,
+        };
+        assert_eq!(move_target_in(&sys, &home), system);
         plain_app(&sys.join(APP_NAME));
-        assert_eq!(move_target_in(&sys, &home), sys, "a copy there that can be replaced");
+        assert_eq!(move_target_in(&sys, &home), system, "a copy there that can be replaced");
         let ro = |p: &Path, m: u32| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
         ro(&sys.join(APP_NAME), 0o555);
-        assert_eq!(move_target_in(&sys, &home), home.join("Applications"), "a copy there that is not this user's");
+        assert_eq!(move_target_in(&sys, &home), fallback, "a copy there that is not this user's");
         ro(&sys.join(APP_NAME), 0o755);
         ro(&sys, 0o555);
-        assert_eq!(move_target_in(&sys, &home), home.join("Applications"), "a folder this user cannot write");
+        assert_eq!(move_target_in(&sys, &home), fallback, "a folder this user cannot write");
         assert_eq!(std::fs::read_dir(&sys).unwrap().count(), 1, "the probe leaves nothing");
         ro(&sys, 0o755);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1039,17 +1988,57 @@ mod tests {
         others: bool,
         tool_files: Vec<PathBuf>,
         touch_launcher: Option<PathBuf>,
+        signed_launcher_failure: Option<home::ProbeFailure>,
     }
+    const MAC_INSTALLER_SOURCE: &str = include_str!("../../../../tools/install/install-macos.sh");
+    const FIXTURE_TEAM: &str = "AB12CD34EF";
+
+    fn fixture_launcher_requirement() -> &'static str {
+        static REQUIREMENT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        REQUIREMENT.get_or_init(|| {
+            let template = MAC_INSTALLER_SOURCE.lines().find_map(|line| {
+                line.strip_prefix("  printf '")?
+                    .strip_suffix("' \"$BUNDLE_ID\" \"$DEVELOPER_TEAM\"")?
+                    .strip_suffix("\\n")
+            }).expect("installer Developer ID template");
+            assert_eq!(template.matches("%s").count(), 2);
+            template.replacen("%s", home::BUNDLE_ID, 1).replacen("%s", FIXTURE_TEAM, 1)
+        })
+    }
+
     fn real_launcher(file: &Path, app: &Path) -> String {
-        format!(
-            "#!/bin/sh\n{LAUNCHER_MARK}\nAPP={}\nLAUNCHER={}\n{LAUNCHER_NODE_LINE}\n{LAUNCHER_CHECK_LINE}\n{LAUNCHER_EXEC_LINE}\n",
-            sh_quoted(&app.to_string_lossy()),
-            sh_quoted(file.to_str().unwrap())
-        )
+        let (header_source, after_header) = MAC_INSTALLER_SOURCE
+            .split_once("    cat <<'LAUNCHER_END'\n").expect("installer launcher heredoc");
+        let (body, _) = after_header.split_once("\nLAUNCHER_END\n").expect("installer launcher end");
+        let header = header_source.lines().rev().find_map(|line| {
+            let format = line.strip_prefix("  { printf '")?;
+            let (format, _) = format.split_once("' \"$MARK\"")?;
+            format.starts_with("#!/bin/sh").then_some(format)
+        }).expect("installer launcher header");
+        let marker = MAC_INSTALLER_SOURCE.lines().find_map(|line| {
+            line.strip_prefix("MARK=\"")?.strip_suffix('"')
+        }).expect("installer launcher marker");
+        let header = header.replace("\\n", "\n");
+        let mut parts = header.split("%s");
+        let mut result = String::new();
+        for value in [
+            marker.to_string(),
+            sh_quoted(app.to_str().unwrap()),
+            sh_quoted(file.to_str().unwrap()),
+            sh_quoted(fixture_launcher_requirement()),
+        ] {
+            result.push_str(parts.next().expect("installer launcher header value"));
+            result.push_str(&value);
+        }
+        result.push_str(parts.next().expect("installer launcher header tail"));
+        assert!(parts.next().is_none(), "no extra installer launcher format slots");
+        result.push_str(body);
+        result.push('\n');
+        result
     }
     impl Fake {
         fn new() -> Self {
-            Fake { steps: Vec::new(), running: true, stop: None, bin: None, admin: Ok(()), fails: None, others: false, tool_files: Vec::new(), touch_launcher: None }
+            Fake { steps: Vec::new(), running: true, stop: None, bin: None, admin: Ok(()), fails: None, others: false, tool_files: Vec::new(), touch_launcher: None, signed_launcher_failure: None }
         }
         fn step(&mut self, s: &'static str) -> Result<(), String> {
             self.steps.push(s);
@@ -1057,6 +2046,13 @@ mod tests {
         }
     }
     impl KeepActions for Fake {
+        fn authenticated_launcher_requirement(&mut self, _: &Path) -> Result<String, home::ProbeFailure> {
+            match self.signed_launcher_failure {
+                Some(failure) => Err(failure),
+                None => Ok(fixture_launcher_requirement().to_owned()),
+            }
+        }
+
         fn runs_from(&mut self, _: &Path) -> bool {
             self.steps.push("runs_from");
             self.running
@@ -1202,9 +2198,9 @@ mod tests {
         let good = real_launcher(&ok, other);
         let late = dir.join("late");
         std::fs::write(&late, format!("#!/bin/sh\necho hi\n{LAUNCHER_MARK}\nAPP={app}\n")).unwrap();
-        assert!(!launcher_names(&late, other) && !launcher_is_ambiguous(&late));
+        assert!(!launcher_names(&late, other, Some(fixture_launcher_requirement())) && !launcher_is_ambiguous(&late, Some(fixture_launcher_requirement())));
         std::fs::write(&ok, &good).unwrap();
-        assert!(launcher_names(&ok, other) && !launcher_is_ambiguous(&ok));
+        assert!(launcher_names(&ok, other, Some(fixture_launcher_requirement())) && !launcher_is_ambiguous(&ok, Some(fixture_launcher_requirement())));
         for (n, text) in [
             ("later", format!("{good}APP='/Users/u/Evil.app'\n")),
             ("extra", format!("{good}echo hi\n")),
@@ -1213,50 +2209,93 @@ mod tests {
         ] {
             let f = ok.clone();
             std::fs::write(&f, &text).unwrap();
-            assert!(!launcher_names(&f, other), "{n}");
-            assert!(launcher_is_ambiguous(&f), "{n}");
-            assert!(launcher_refusal(&f).contains("Nothing was removed"));
-            assert!(repoint_launcher(&f, &text, other, this).is_err(), "{n}");
+            assert!(!launcher_names(&f, other, Some(fixture_launcher_requirement())), "{n}");
+            assert!(launcher_is_ambiguous(&f, Some(fixture_launcher_requirement())), "{n}");
+            assert!(repoint_launcher(&f, &text, other, this, Some(fixture_launcher_requirement())).is_err(), "{n}");
             assert_eq!(std::fs::read_to_string(&f).unwrap(), text, "{n}");
         }
         std::fs::write(&ok, &good).unwrap();
-        repoint_launcher(&ok, &good, other, this).unwrap();
+        repoint_launcher(&ok, &good, other, this, Some(fixture_launcher_requirement())).unwrap();
         assert_eq!(std::fs::read_to_string(&ok).unwrap(), real_launcher(&ok, this));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn launcher_rejects_edited_fixed_lines_and_a_mismatched_launcher_path() {
-        let dir = std::env::temp_dir().join(format!("launcher-exact-{}", std::process::id()));
+        let dir = crate::home::guard::temp_dir("launcher-exact");
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("baoboo");
         let other = dir.join("fixture.app");
-        let good = format!(
-            "#!/bin/sh\n{LAUNCHER_MARK}\nAPP={}\nLAUNCHER={}\n{LAUNCHER_NODE_LINE}\n{}\n{}\n",
-            sh_quoted(other.to_str().unwrap()),
-            sh_quoted(file.to_str().unwrap()),
-            r#"[ -x "$NODE" ] && [ -f "$MAIN" ] || { echo "Baoboo is missing or incomplete at $APP. If it's still there, move it to the Trash. Sign in at heybaoboo.com and run the Mac install command shown there." >&2; exit 127; }"#,
-            r#"exec /usr/bin/env $(env | sed -n 's/^\(NODE_[A-Za-z0-9_]*\)=.*/-u \1/p') -u BAOBOO_BIN BAOBOO_ENTRY="$MAIN" BAOBOO_LAUNCHER="$LAUNCHER" "$NODE" "$MAIN" "$@""#,
-        );
+        let good = real_launcher(&file, &other);
         let lines: Vec<_> = good.lines().collect();
+        let guard = lines.iter().position(|line| *line == LAUNCHER_VERIFY_LINE).unwrap();
+        let exec = lines.len() - 1;
         let mut wrongly_owned = Vec::new();
         for (label, index, replacement) in [
-            ("guard", 5, format!("{} # edited", lines[5])),
-            ("exec", 6, format!("{} # edited", lines[6])),
+            ("guard", guard, format!("{} # edited", lines[guard])),
+            ("exec", exec, format!("{} # edited", lines[exec])),
             ("launcher", 3, format!("LAUNCHER={}", sh_quoted(dir.join("other").to_str().unwrap()))),
         ] {
             let mut candidate = lines.clone();
             candidate[index] = &replacement;
             std::fs::write(&file, candidate.join("\n") + "\n").unwrap();
-            if launcher_names(&file, &other) || !launcher_is_ambiguous(&file) {
+            if launcher_names(&file, &other, Some(fixture_launcher_requirement())) || !launcher_is_ambiguous(&file, Some(fixture_launcher_requirement())) {
                 wrongly_owned.push(label);
             }
         }
         std::fs::write(&file, good).unwrap();
-        let positive = launcher_names(&file, &other) && !launcher_is_ambiguous(&file);
+        let positive = launcher_names(&file, &other, Some(fixture_launcher_requirement())) && !launcher_is_ambiguous(&file, Some(fixture_launcher_requirement()));
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(positive, "the installer's launcher must be recognized");
         assert!(wrongly_owned.is_empty(), "accepted edits: {wrongly_owned:?}");
+    }
+
+    #[test]
+    fn authenticated_requirement_is_needed_for_both_exact_signed_launcher_versions() {
+        let file = Path::new("/fixture/bin/baoboo");
+        let old = Path::new("/fixture/Applications/Baoboo.app");
+        let current = real_launcher(file, old);
+        let current_tail = [
+            LAUNCHER_CHECK_SIGNED_LINE, LAUNCHER_VERIFY_LINE, LAUNCHER_REFUSED_LINE,
+        ].join("\n");
+        let earlier_tail = [
+            LAUNCHER_VERIFY_LINE, LAUNCHER_REFUSED_BEFORE_COPY_LINE, LAUNCHER_CHECK_LINE,
+        ].join("\n");
+        assert!(current.contains(&current_tail));
+        let earlier = current.replace(&current_tail, &earlier_tail);
+        let legacy = current.lines().take(4).chain([
+            LAUNCHER_NODE_LINE, LAUNCHER_CHECK_LINE, LAUNCHER_EXEC_LINE,
+        ]).collect::<Vec<_>>().join("\n") + "\n";
+        let requirement = fixture_launcher_requirement();
+        assert_eq!(
+            installer_launcher_requirement(FIXTURE_TEAM).as_deref(), Some(requirement),
+        );
+        assert!(launcher_app_line(file, &legacy, None).is_some());
+        let different_identity = installer_launcher_requirement("CD34EF56GH").unwrap();
+        for text in [current, earlier] {
+            assert!(launcher_app_line(file, &text, Some(requirement)).is_some());
+            assert!(launcher_app_line(file, &text, None).is_none());
+            assert!(launcher_app_line(file, &text, Some(&different_identity)).is_none());
+        }
+    }
+
+    #[test]
+    fn launcher_refusal_keeps_help_for_a_linked_or_unrecognized_path() {
+        let dir = home::guard::owned_temp_dir("launcher-advice");
+        let home = dir.path().canonicalize().unwrap();
+        let bin = home.join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        std::fs::write(bin.join("baoboo"), "fixture only").unwrap();
+        let local = home.join(".local");
+        std::fs::create_dir(&local).unwrap();
+        std::os::unix::fs::symlink(&bin, local.join("bin")).unwrap();
+        let other = local.join("bin/baoboo");
+        for file in [bin.join("baoboo"), other] {
+            assert_eq!(owned_launcher_recovery(&file), None);
+            let message = keep_launcher_refused(LauncherRecovery::AskForHelp);
+            assert!(message.contains("Ask whoever manages this Mac"));
+            assert!(!message.contains("Move that file to the Trash"));
+        }
     }
 
     #[test]
@@ -1265,6 +2304,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let other = Path::new("/Users/u/Applications/Baoboo.app");
         let this = Path::new("/Applications/Baoboo.app");
+        let dir = std::fs::canonicalize(&dir).unwrap();
         let mk = |launchers: Vec<PathBuf>| Keep {
             this,
             other,
@@ -1274,18 +2314,55 @@ mod tests {
             launchers,
             record_dir: dir.join("rec"),
         };
-        let amb = dir.join("amb");
+        let normal = home::LauncherLocation::HomeBin;
+        let amb = normal.under(&dir);
+        std::fs::create_dir_all(amb.parent().unwrap()).unwrap();
         let text = format!("{}APP='/Users/u/Evil.app'\n", real_launcher(&amb, other));
         std::fs::write(&amb, &text).unwrap();
         let mut f = Fake::new();
         match keep_this_one(&mk(vec![amb.clone()]), &mut f) {
-            KeepOutcome::NotPointed(m) => assert!(m.contains("Nothing was removed"), "{m}"),
+            KeepOutcome::LauncherRefused(recovery @ LauncherRecovery::Home(location)) => {
+                assert_eq!(location, normal);
+                let message = keep_launcher_refused(recovery);
+                assert!(message.contains(&normal.display()));
+                assert!(message.ends_with("Nothing was removed. Move that file to the Trash, then quit Baoboo, open it again, and choose Keep this one. The Mac install command makes a new one."));
+                assert!(!message.contains(dir.to_str().unwrap()));
+            }
             o => panic!("{o:?}"),
         }
         assert!(f.steps.is_empty(), "{:?}", f.steps);
         assert_eq!(std::fs::read_to_string(&amb).unwrap(), text);
-        let l = dir.join("baoboo");
-        std::fs::write(&l, real_launcher(&l, other)).unwrap();
+        let spare = home::LauncherLocation::SpareBin;
+        let l = spare.under(&dir);
+        std::fs::create_dir_all(l.parent().unwrap()).unwrap();
+        let signed = real_launcher(&l, other);
+        std::fs::write(&l, &signed).unwrap();
+        assert_eq!(owned_launcher_recovery(&l), Some(LauncherRecovery::Home(spare)));
+        assert!(keep_launcher_refused(LauncherRecovery::Home(spare)).contains(&spare.display()));
+        let mut f = Fake::new();
+        f.signed_launcher_failure = Some(home::ProbeFailure::Unverified);
+        match keep_this_one(&mk(vec![l.clone()]), &mut f) {
+            KeepOutcome::LauncherRefused(recovery @ LauncherRecovery::AskForHelp) => {
+                let message = keep_launcher_refused(recovery);
+                assert!(message.ends_with("Nothing was removed. Ask whoever manages this Mac for help before changing it."));
+                assert!(!message.contains("Move that file to the Trash"));
+            }
+            o => panic!("{o:?}"),
+        }
+        assert!(f.steps.is_empty(), "{:?}", f.steps);
+        assert_eq!(std::fs::read_to_string(&l).unwrap(), signed);
+        let mut f = Fake::new();
+        f.signed_launcher_failure = Some(home::ProbeFailure::ChildDeadline);
+        assert_eq!(
+            keep_this_one(&mk(vec![l.clone()]), &mut f),
+            KeepOutcome::LauncherRefused(LauncherRecovery::CheckTimedOut),
+        );
+        assert_eq!(
+            keep_launcher_refused(LauncherRecovery::CheckTimedOut),
+            "That check took too long. Nothing was removed. Quit Baoboo, open it again, then choose Keep this one.",
+        );
+        assert!(f.steps.is_empty(), "{:?}", f.steps);
+        assert_eq!(std::fs::read_to_string(&l).unwrap(), signed);
         let mut f = Fake::new();
         f.touch_launcher = Some(l.clone());
         match keep_this_one(&mk(vec![l.clone()]), &mut f) {
@@ -1336,8 +2413,8 @@ mod tests {
         std::os::unix::fs::symlink(&real_other, &via).unwrap();
         let l2 = dir.join("baoboo2");
         std::fs::write(&l2, real_launcher(&l2, &via)).unwrap();
-        assert!(launcher_names(&l2, &real_other));
-        repoint_launcher(&l2, &real_launcher(&l2, &via), &real_other, this).unwrap();
+        assert!(launcher_names(&l2, &real_other, Some(fixture_launcher_requirement())));
+        repoint_launcher(&l2, &real_launcher(&l2, &via), &real_other, this, Some(fixture_launcher_requirement())).unwrap();
         assert_eq!(std::fs::read_to_string(&l2).unwrap(), real_launcher(&l2, this));
         std::fs::write(rec_dir.join("Linked.installed"), format!("app={}\nbase=b\n", via.display())).unwrap();
         assert_eq!(records_naming(&rec_dir, &real_other), vec![rec_dir.join("Linked.installed")]);
@@ -1350,11 +2427,20 @@ mod tests {
         assert!(!outside.exists());
         std::fs::remove_file(rec_dir.join("Baoboo.installed")).unwrap();
         std::fs::remove_file(rec_dir.join("Other.installed")).unwrap();
-        assert!(!launcher_names(&launcher, other) && records_naming(&rec_dir, other).is_empty());
+        assert!(!launcher_names(&launcher, other, Some(fixture_launcher_requirement())) && records_naming(&rec_dir, other).is_empty());
         let same = Path::new("/Users/u/Applications/Baoboo.app");
         std::fs::write(rec_dir.join("Baoboo.installed"), format!("app={}\nbase=https://x\n", same.display())).unwrap();
         repoint_record(&rec_dir.join("Baoboo.installed"), same, this).unwrap();
         assert_eq!(std::fs::read_to_string(rec_dir.join("Baoboo.installed")).unwrap(), "app=/Applications/Baoboo.app\nbase=https://x\n");
+        let kept = dir.join("Kept.app");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(rec_dir.join("Kept.installed"), format!("app={}\nbase=https://x\nid=1:2\n", other.display())).unwrap();
+        repoint_record(&rec_dir.join("Kept.installed"), other, &kept).unwrap();
+        let id = crate::update::folder_id(&kept).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(rec_dir.join("Kept.installed")).unwrap(),
+            format!("app={}\nbase=https://x\nid={id}\n", kept.display())
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1495,13 +2581,41 @@ mod tests {
     }
 
     #[test]
+    fn move_failure_wording_follows_the_chosen_applications_folder() {
+        let causes = [
+            format!("{UNEXPECTED_MARK}/Users/example/fixture-private/Applications/Baoboo.app\u{1f}"),
+            format!("{DEST_CHANGED_MARK}.Baoboo.app.previous-fixture\u{1f}fixture-private"),
+            format!("{RESTORED_MARK}\u{1f}fixture-private"),
+            format!("{RESTORE_FAILED_MARK}\u{1f}fixture-private"),
+            format!("{PREVIOUS_KEPT_MARK}\u{1f}fixture-private"),
+            format!("{PREVIOUS_CLEANUP_MARK}\u{1f}fixture-private"),
+            format!("{POST_TRASH_CHANGED_MARK}fixture-private"),
+            format!("{WRITE_MARK}/Users/example/fixture-private/Applications\u{1f}Permission denied"),
+            format!("{REPLACE_MARK}/Users/example/fixture-private/Applications/Baoboo.app\u{1f}Permission denied"),
+            "fixture-private: No space left on device".to_string(),
+            "fixture-private: unknown reason".to_string(),
+        ];
+        for cause in &causes {
+            let home = move_failed(cause, MoveFolder::Home);
+            let system = move_failed(cause, MoveFolder::System);
+            assert!(home.contains("your home folder's Applications"));
+            assert!(!home.contains("the system Applications folder"));
+            assert!(system.contains("the system Applications folder"));
+            assert!(!system.contains("your home folder's Applications"));
+            assert!(!home.contains("fixture-private") && !system.contains("fixture-private"));
+        }
+        assert!(move_failed(&causes[1], MoveFolder::Home).contains(".Baoboo.app.previous-fixture"));
+        assert_eq!(copied_not_reopened(MoveFolder::Home), "Baoboo was copied to your home folder's Applications. Open it there.");
+    }
+
+    #[test]
     fn the_words_are_plain() {
         let other = Path::new("/Users/u/Applications/Baoboo.app");
         let all = [
             MOVE_TITLE.to_string(),
             MOVE_MESSAGE.to_string(),
-            move_failed("/usr/bin/ditto: x: No space left on device", true),
-            move_failed("\u{1f}cannot be written to\u{1f}/Applications\u{1f}Permission denied (os error 13)", false),
+            move_failed("/usr/bin/ditto: x: No space left on device", MoveFolder::System),
+            move_failed("\u{1f}cannot be written to\u{1f}/Applications\u{1f}Permission denied (os error 13)", MoveFolder::Home),
             TWICE_TITLE.to_string(),
             twice_message(Path::new("/Applications/Baoboo.app"), other),
             keep_working(),
@@ -1517,33 +2631,32 @@ mod tests {
         assert_eq!(MOVE_QUIT, "Quit for now");
         assert!(all[1].contains("Choose Quit for now to close Baoboo"));
         assert!(all[2].contains("isn't enough room") && all[2].contains("open Baoboo again"), "{}", all[2]);
-        assert!(all[3].contains("couldn't write to /Applications.") && all[3].contains("manages this Mac") && !all[3].contains("Finder"), "{}", all[3]);
-        assert_eq!(move_failed("odd", true), "Baoboo couldn't finish the copy. Open it again to try Move to Applications, or move it in Finder.");
-        assert_eq!(move_failed("odd", false), move_failed("odd", true));
+        assert!(all[3].contains("couldn't write to your home folder's Applications.") && all[3].contains("manages this Mac") && !all[3].contains("Finder"), "{}", all[3]);
+        assert_eq!(move_failed("odd", MoveFolder::System), "Baoboo couldn't finish copying to the system Applications folder. Open it again to try Move to Applications, or move it there in Finder.");
+        assert_eq!(move_failed("odd", MoveFolder::Home), "Baoboo couldn't finish copying to your home folder's Applications. Open it again to try Move to Applications, or move it there in Finder.");
         assert_eq!(plain_reason("something odd"), "the copy did not finish");
         let cancelled = cancelled_by_person("/usr/bin/osascript: 1:2: execution error: User canceled. (-128)");
         assert_eq!(plain_reason(&cancelled), "the move was cancelled");
-        assert_eq!(move_failed(&cancelled, true), "Baoboo couldn't finish the copy. Open it again to try Move to Applications, or move it in Finder.");
+        assert_eq!(move_failed(&cancelled, MoveFolder::System), "Baoboo couldn't finish copying to the system Applications folder. Open it again to try Move to Applications, or move it there in Finder.");
         let shared = Path::new("/Applications/Baoboo.app");
         assert_eq!(keep_not_binned(shared, &cancelled), "You closed the administrator prompt, so /Applications/Baoboo.app is still there. To try again, quit Baoboo and reopen the copy you want to keep. You can also move the other copy to the Trash in Finder.");
-        let stuck = move_failed("\u{1f}cannot be replaced\u{1f}/Applications/Baoboo.app\u{1f}", true);
-        assert_eq!(stuck, "Baoboo couldn't move /Applications/Baoboo.app to the Trash. Move that copy out of Applications in Finder. If you can't move it, ask whoever manages this Mac for help. Once it's moved, reopen the copy you started from and choose Move to Applications.");
-        let trash = move_failed("\u{1f}cannot be replaced\u{1f}/Users/u/Applications/Baoboo.app\u{1f}Permission denied (os error 13)", true);
-        assert!(trash.contains("/Users/u/Applications/Baoboo.app to the Trash") && !trash.contains("couldn't write"), "{trash}");
-        assert!(!move_failed("/usr/bin/ditto: x: Permission denied", true).contains("administrator"));
-        assert!(move_failed("\u{1f}cannot be written to\u{1f}/Users/u/Applications\u{1f}Operation not permitted", true).contains("manages this Mac"));
+        let stuck = move_failed("\u{1f}cannot be replaced\u{1f}/Applications/Baoboo.app\u{1f}", MoveFolder::System);
+        assert_eq!(stuck, "Baoboo couldn't set the previous copy in the system Applications folder aside. Move that copy out of that folder in Finder. If you can't move it, ask whoever manages this Mac for help. Once it's moved, reopen the copy you started from and choose Move to Applications.");
+        let trash = move_failed("\u{1f}cannot be replaced\u{1f}/Users/u/Applications/Baoboo.app\u{1f}Permission denied (os error 13)", MoveFolder::Home);
+        assert!(trash.contains("your home folder's Applications aside") && !trash.contains("couldn't write") && !trash.contains("/Users/u"), "{trash}");
+        assert!(!move_failed("/usr/bin/ditto: x: Permission denied", MoveFolder::System).contains("administrator"));
+        assert!(move_failed("\u{1f}cannot be written to\u{1f}/Users/u/Applications\u{1f}Operation not permitted", MoveFolder::System).contains("manages this Mac"));
         let odd = Path::new("/Users/u\u{1f}b\\c/Applications");
-        let w = move_failed(&format!("{WRITE_MARK}{}\u{1f}Operation not permitted", esc_path(odd)), true);
-        assert_eq!(w, "Baoboo couldn't write to /Users/u\u{1f}b\\c/Applications. Ask whoever manages this Mac to help move Baoboo there.");
-        let t = move_failed(&format!("{REPLACE_MARK}{}\u{1f}", esc_path(&odd.join("Baoboo.app"))), true);
-        assert_eq!(t, "Baoboo couldn't move /Users/u\u{1f}b\\c/Applications/Baoboo.app to the Trash. Move that copy out of Applications in Finder. If you can't move it, ask whoever manages this Mac for help. Once it's moved, reopen the copy you started from and choose Move to Applications.");
+        let marked = format!("{WRITE_MARK}{}\u{1f}Operation not permitted", esc_path(odd));
+        assert_eq!(marked_path(&marked, WRITE_MARK), odd.to_str().unwrap());
+        assert_eq!(move_failed(&marked, MoveFolder::Home), "Baoboo couldn't write to your home folder's Applications. Ask whoever manages this Mac to help move Baoboo there.");
         assert_eq!(plain_reason("ditto: /Users/u/x-128-y: broken"), "the copy did not finish");
         assert_eq!(plain_reason("/usr/bin/ditto: /Users/u/Dir (-128)/Baoboo.app: broken"), "the copy did not finish");
         assert_eq!(plain_reason("/usr/bin/ditto: /Users/u/no space left on device/Baoboo.app: broken"), "the copy did not finish");
         assert_eq!(plain_reason("/usr/bin/ditto: /Users/u/x: No space left on device"), "there is not enough free space");
         assert_eq!(plain_reason("/usr/bin/ditto: /Users/u/Dir cannot be replaced/x: broken"), "the copy did not finish");
         assert_eq!(plain_reason(&cancelled_by_person("/usr/bin/ditto: /Users/u/User canceled. (-128)")), "the copy did not finish");
-        assert_eq!(copied_not_reopened(Path::new("/Applications/Baoboo.app")), "Baoboo was copied to /Applications. Open it there.");
+        assert_eq!(copied_not_reopened(MoveFolder::System), "Baoboo was copied to the system Applications folder. Open it there.");
         assert!(all[9].contains("Try moving it in Finder") && all[9].contains("manages this Mac"), "{}", all[9]);
         assert!(all[9].starts_with("Baoboo couldn't move /Users/u/Applications/Baoboo.app to the Trash."), "{}", all[9]);
         assert!(keep_others_copy(other).starts_with("Baoboo left the other copy in /Users/u/Applications"));
